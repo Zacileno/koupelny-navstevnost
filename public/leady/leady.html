@@ -67,6 +67,7 @@
         <button class="tab tab--active" data-days="30">30 dní</button>
         <button class="tab" data-days="90">90 dní</button>
         <button class="tab" data-days="0">Vše</button>
+        <button class="tab" id="exportBtn" style="margin-left:auto" title="Všechny leady za zvolené období se všemi údaji, pokusy a výsledkem">⤓ Export do tabulky</button>
     </div>
     <div class="kpi-row" id="kpis"></div>
 
@@ -150,6 +151,7 @@ async function init() {
         document.querySelectorAll('[data-days]').forEach(b => b.classList.toggle('tab--active', b === btn));
         renderKpis();
     }));
+    document.getElementById('exportBtn').addEventListener('click', exportCsv);
     document.getElementById('modalClose').addEventListener('click', closeModal);
     document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 
@@ -329,6 +331,118 @@ function render() {
         // Klik na číslo = vytočit; klik jinam = detail.
         card.addEventListener('click', e => { if (!e.target.closest('a')) openModal(lead.id); });
         listEl.appendChild(card);
+    }
+}
+
+// ── export do tabulky ──
+// Všechny leady za zvolené období (30/90 dní/Vše), otevřené i uzavřené, se všemi poli.
+// Načítá se znovu z Firestore bez limitu 500 (fronta drží jen posledních 500).
+// Středník + BOM, aby to český Excel otevřel správně.
+
+function csvCell(v) {
+    const s = v === null || v === undefined ? '' : String(v);
+    return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function csvDate(ts) {
+    const d = toDate(ts);
+    if (!d || isNaN(d)) return '';
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function parseRaw(lead) {
+    try { return lead.raw ? JSON.parse(lead.raw) : {}; } catch { return {}; }
+}
+
+// Zpráva/předmět z formuláře na webu leží jen v `raw` (payload z Make).
+function formMessage(lead) {
+    const raw = parseRaw(lead);
+    return [raw.subject, raw.message].filter(v => typeof v === 'string' && v.trim()).join(' — ');
+}
+
+const EXPORT_COLS = [
+    ['ID', l => l.id],
+    ['Přijato', l => csvDate(l.receivedAt)],
+    ['Stav', l => l.status === 'open' ? 'Ke zpracování' : 'Uzavřeno'],
+    ['Telefon', l => formatPhone(l.phone)],
+    ['Telefon (jak přišel)', l => l.phoneRaw],
+    ['E-mail', l => l.email],
+    ['Jméno', l => l.name],
+    ['Poznámka k leadu', l => l.notes],
+    ['Zpráva z formuláře', formMessage],
+    ['Zdroj', l => ({ 'web-popup': 'Pop-up na webu', 'meta-form': 'FB/IG formulář', 'import-sheet': 'Import ze sheetu' }[l.source] ?? l.source)],
+    ['Kanál', l => channelLabel(l)],
+    ['Placené', l => l.paid ? 'Ano' : 'Ne'],
+    ['UTM source', l => l.utm?.source],
+    ['UTM medium', l => l.utm?.medium],
+    ['UTM campaign', l => l.utm?.campaign],
+    ['UTM content', l => l.utm?.content],
+    ['UTM term', l => l.utm?.term],
+    ['Meta platforma', l => l.meta?.platform],
+    ['Meta sada reklam', l => l.meta?.adset],
+    ['Meta reklama', l => l.meta?.ad],
+    ['Meta formulář ID', l => l.meta?.formId],
+    ['Meta lead ID', l => l.meta?.leadId],
+    ['Stránka', l => l.landingPath],
+    ['URL', l => l.sourceUrl],
+    ['Studio (odhad)', l => studiosLine(l)],
+    ['Možná duplicita (ID)', l => l.duplicateOfId],
+    ['SLA 1. kontaktu', l => csvDate(l.slaDueAt)],
+    ['1. pokus', l => csvDate(l.firstAttemptAt)],
+    ['1. kontakt v SLA', l => !l.firstAttemptAt || !l.slaDueAt || l.source === 'import-sheet' ? '' : (toDate(l.firstAttemptAt) <= toDate(l.slaDueAt) ? 'Ano' : 'Ne')],
+    ['Další akce', l => csvDate(l.nextActionAt)],
+    ['Počet pokusů', l => (l.attempts || []).length],
+    ['Neúspěšné pokusy', l => (l.attempts || []).filter(a => a.result === 'no_answer' || a.result === 'voicemail').length],
+    ['Pokusy (detail)', l => (l.attempts || []).map(a =>
+        [csvDate(a.at), RESULT_LABELS[a.result] ?? a.result, userName(a.by), a.note].filter(Boolean).join(' · ')).join('\n')],
+    ['Výsledek', l => OUTCOME_LABELS[l.outcome] ?? l.outcome],
+    ['Poznámka k výsledku', l => l.outcomeNote],
+    ['Uzavřeno', l => csvDate(l.closedAt)],
+    ['Uzavřel(a)', l => l.closedBy ? userName(l.closedBy) : ''],
+    ['Schůzka – studio', l => STUDIO_LABELS[l.meeting?.studio] ?? l.meeting?.studio],
+    ['Schůzka – termín', l => csvDate(l.meeting?.at)],
+    ['Schůzka – vede', l => l.meeting?.designerSlug ? userName(l.meeting.designerSlug) : ''],
+    ['Raynet', l => l.meeting?.raynetUrl],
+    ['Naposledy upraveno', l => csvDate(l.updatedAt)],
+    ['Upravil(a)', l => l.updatedBy ? userName(l.updatedBy) : ''],
+    ['Data z formuláře (vše)', l => l.raw],
+];
+
+async function exportCsv() {
+    const btn = document.getElementById('exportBtn');
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = 'Exportuji…';
+    try {
+        let all = leads;
+        if (!DEMO) {
+            const snap = await getDocs(query(collection(db, 'leads'), orderBy('receivedAt', 'desc')));
+            all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        }
+        const since = statsDays ? new Date(Date.now() - statsDays * 86400000) : null;
+        const rows = all
+            .filter(l => !since || toDate(l.receivedAt) >= since)
+            .sort((a, b) => toDate(b.receivedAt) - toDate(a.receivedAt));
+        if (!rows.length) return showToast('Za zvolené období nejsou žádné leady');
+
+        const lines = [EXPORT_COLS.map(c => csvCell(c[0])).join(';')];
+        rows.forEach(l => lines.push(EXPORT_COLS.map(c => csvCell(c[1](l))).join(';')));
+        const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `leady-${statsDays ? `${statsDays}-dni` : 'vse'}-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(a.href);
+        showToast(`Exportováno ${rows.length} leadů`, 'success');
+    } catch (err) {
+        console.error(err);
+        showToast('Export se nepodařil, zkuste to znovu');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = label;
     }
 }
 

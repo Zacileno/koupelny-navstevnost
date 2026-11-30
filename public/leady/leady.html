@@ -16,6 +16,10 @@
         .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
         .tab { background: transparent; border: 1px solid var(--border); color: var(--text-dim); border-radius: 20px; padding: 6px 14px; font-family: var(--font); font-size: 12px; font-weight: 600; cursor: pointer; }
         .tab--active { border-color: var(--blue); color: var(--blue); background: var(--blue-dim); }
+        .period-bar { flex-wrap: wrap; align-items: center; }
+        .period-extra { display: flex; align-items: center; gap: 6px; margin-left: 6px; }
+        .period-label { font-size: 13px; font-weight: 600; min-width: 120px; text-align: center; text-transform: capitalize; }
+        .period-extra input[type="date"] { width: auto; padding: 5px 10px; font-size: 12px; color-scheme: dark; cursor: pointer; }
 
         .lead-card { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: start; }
         .lead-card__phone { font-size: 16px; font-weight: 700; color: var(--text); text-decoration: none; }
@@ -63,10 +67,20 @@
 </div>
 
 <div class="page-wrap">
-    <div class="tabs" id="periods">
-        <button class="tab tab--active" data-days="30">30 dní</button>
-        <button class="tab" data-days="90">90 dní</button>
-        <button class="tab" data-days="0">Vše</button>
+    <div class="tabs period-bar" id="periods">
+        <button class="tab tab--active" data-period="30">30 dní</button>
+        <button class="tab" data-period="90">90 dní</button>
+        <button class="tab" data-period="month">Měsíc</button>
+        <button class="tab" data-period="custom">Vlastní</button>
+        <button class="tab" data-period="all">Vše</button>
+        <div class="period-extra hidden" id="monthNav">
+            <button class="tab" id="prevMonth" aria-label="Předchozí měsíc">‹</button>
+            <span class="period-label" id="monthLabel"></span>
+            <button class="tab" id="nextMonth" aria-label="Další měsíc">›</button>
+        </div>
+        <div class="period-extra hidden" id="customRange">
+            <input type="date" id="customFrom"><span class="text-dim">–</span><input type="date" id="customTo">
+        </div>
         <button class="tab" id="exportBtn" style="margin-left:auto" title="Všechny leady za zvolené období se všemi údaji, pokusy a výsledkem">⤓ Export do tabulky</button>
     </div>
     <div class="kpi-row" id="kpis"></div>
@@ -119,7 +133,14 @@ let db = null;
 let leads = [];
 let usersData = {};
 let activeTab = 'open';
-let statsDays = 30; // 0 = celá historie
+// Období pro KPI a export: '30' / '90' (posledních N dní), 'month' (kalendářní měsíc), 'custom' (od–do), 'all'.
+let periodMode = '30';
+let periodYear = new Date().getFullYear();
+let periodMonth = new Date().getMonth();
+let customFrom = '';
+let customTo = '';
+const LIVE_LIMIT = 500;
+let historyLeads = null; // celá historie, načtená jen když období sahá za posledních 500 leadů
 let openLeadId = null;
 let openLeadVersion = null;
 
@@ -146,11 +167,25 @@ async function init() {
         document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('tab--active', b === btn));
         render();
     }));
-    document.querySelectorAll('[data-days]').forEach(btn => btn.addEventListener('click', () => {
-        statsDays = Number(btn.dataset.days);
-        document.querySelectorAll('[data-days]').forEach(b => b.classList.toggle('tab--active', b === btn));
-        renderKpis();
+    document.querySelectorAll('[data-period]').forEach(btn => btn.addEventListener('click', () => {
+        periodMode = btn.dataset.period;
+        document.querySelectorAll('[data-period]').forEach(b => b.classList.toggle('tab--active', b === btn));
+        // Vlastní období předvyplnit (od 1. dne měsíce do dneška), ať hned něco ukazuje.
+        if (periodMode === 'custom' && !customFrom && !customTo) {
+            const now = new Date();
+            customFrom = isoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+            customTo = isoDate(now);
+            document.getElementById('customFrom').value = customFrom;
+            document.getElementById('customTo').value = customTo;
+        }
+        onPeriodChanged();
     }));
+    document.getElementById('prevMonth').addEventListener('click', () => shiftMonth(-1));
+    document.getElementById('nextMonth').addEventListener('click', () => shiftMonth(1));
+    document.getElementById('customFrom').addEventListener('change', e => { customFrom = e.target.value; onPeriodChanged(); });
+    document.getElementById('customTo').addEventListener('change', e => { customTo = e.target.value; onPeriodChanged(); });
+    document.querySelectorAll('.period-extra input[type="date"]').forEach(inp =>
+        inp.addEventListener('click', () => { try { inp.showPicker(); } catch { /* starší prohlížeč */ } }));
     document.getElementById('exportBtn').addEventListener('click', exportCsv);
     document.getElementById('modalClose').addEventListener('click', closeModal);
     document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
@@ -259,14 +294,91 @@ function studiosLine(lead) {
     return (lead.studiosGuess || []).map(s => STUDIO_LABELS[s] ?? s).join(', ');
 }
 
+// ── období ──
+
+function isoDate(d) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const dayStart = iso => new Date(`${iso}T00:00:00`);
+const fmtDay = d => d.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' });
+
+// { from, to } — `to` je exkluzivní; null = bez omezení. `label` do KPI, `slug` do názvu souboru.
+function getPeriod() {
+    const now = new Date();
+    if (periodMode === '30' || periodMode === '90') {
+        const days = Number(periodMode);
+        return { from: new Date(now.getTime() - days * 86400000), to: null, label: `${days} dní`, slug: `${days}-dni-k-${isoDate(now)}` };
+    }
+    if (periodMode === 'month') {
+        const from = new Date(periodYear, periodMonth, 1);
+        return {
+            from, to: new Date(periodYear, periodMonth + 1, 1),
+            label: from.toLocaleDateString('cs-CZ', { month: 'long', year: 'numeric' }),
+            slug: `${periodYear}-${String(periodMonth + 1).padStart(2, '0')}`,
+        };
+    }
+    if (periodMode === 'custom' && customFrom && customTo && customFrom <= customTo) {
+        const to = dayStart(customTo);
+        to.setDate(to.getDate() + 1);
+        return { from: dayStart(customFrom), to, label: `${fmtDay(dayStart(customFrom))} – ${fmtDay(dayStart(customTo))}`, slug: `${customFrom}_${customTo}` };
+    }
+    if (periodMode === 'custom') return { invalid: true, from: null, to: null, label: 'vlastní období', slug: 'vlastni' };
+    return { from: null, to: null, label: 'celkem', slug: `vse-k-${isoDate(now)}` };
+}
+
+const inPeriod = (lead, p) => {
+    const d = toDate(lead.receivedAt);
+    return (!p.from || d >= p.from) && (!p.to || d < p.to);
+};
+
+function shiftMonth(delta) {
+    periodMonth += delta;
+    if (periodMonth < 0) { periodMonth = 11; periodYear--; }
+    if (periodMonth > 11) { periodMonth = 0; periodYear++; }
+    onPeriodChanged();
+}
+
+async function onPeriodChanged() {
+    document.getElementById('monthNav').classList.toggle('hidden', periodMode !== 'month');
+    document.getElementById('customRange').classList.toggle('hidden', periodMode !== 'custom');
+    document.getElementById('monthLabel').textContent = getPeriod().label;
+    const p = getPeriod();
+    document.getElementById('customFrom').classList.toggle('field-error', !!p.invalid && !!customFrom && !!customTo);
+    document.getElementById('customTo').classList.toggle('field-error', !!p.invalid && !!customFrom && !!customTo);
+    renderKpis();
+    // Fronta drží jen posledních 500 leadů — sahá-li období dál, dotáhnout celou historii (jednou).
+    if (!DEMO && !historyLeads && leads.length >= LIVE_LIMIT) {
+        const oldest = toDate(leads[leads.length - 1].receivedAt);
+        if (!p.from || p.from < oldest) {
+            try {
+                const snap = await getDocs(query(collection(db, 'leads'), orderBy('receivedAt', 'desc')));
+                historyLeads = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderKpis();
+            } catch (err) {
+                console.error(err);
+                showToast('Starší leady se nepodařilo načíst — čísla můžou být neúplná');
+            }
+        }
+    }
+}
+
+// Živá data mají přednost, starší doplní načtená historie.
+function statsLeads() {
+    if (!historyLeads) return leads;
+    const live = new Set(leads.map(l => l.id));
+    return [...leads, ...historyLeads.filter(l => !live.has(l.id))];
+}
+
 // ── přehled ──
 
 function renderKpis() {
     const now = new Date();
     const open = leads.filter(l => l.status === 'open');
     const late = open.filter(l => toDate(l.nextActionAt) < now);
-    const since = statsDays ? new Date(now.getTime() - statsDays * 86400000) : new Date(0);
-    const recent = leads.filter(l => toDate(l.receivedAt) >= since && l.outcome !== 'spam');
+    const period = getPeriod();
+    const recent = statsLeads().filter(l => inPeriod(l, period) && l.outcome !== 'spam');
     // SLA jen u leadů z webhooku — historie ze sheetu SLA neměla (datum kontaktu bez času).
     const withAttempt = recent.filter(l => l.firstAttemptAt && l.source !== 'import-sheet');
     const inSla = withAttempt.filter(l => toDate(l.firstAttemptAt) <= toDate(l.slaDueAt));
@@ -277,7 +389,7 @@ function renderKpis() {
     document.getElementById('kpis').innerHTML = `
         <div class="kpi"><div class="kpi__label">Ke zpracování</div><div class="kpi__value">${open.length}</div></div>
         <div class="kpi"><div class="kpi__label">Po termínu</div><div class="kpi__value ${late.length ? 'text-danger' : ''}">${late.length}</div></div>
-        <div class="kpi"><div class="kpi__label">Leadů / ${statsDays ? `${statsDays} dní` : 'celkem'}</div><div class="kpi__value">${recent.length}</div></div>
+        <div class="kpi"><div class="kpi__label">Leadů / ${escapeHtml(period.label)}</div><div class="kpi__value">${recent.length}</div></div>
         <div class="kpi"><div class="kpi__label">1. kontakt v SLA</div><div class="kpi__value">${pct(inSla.length, withAttempt.length)}</div><div class="kpi__sub">${inSla.length} z ${withAttempt.length}</div></div>
         <div class="kpi"><div class="kpi__label">Schůzka</div><div class="kpi__value text-gold">${pct(meetings.length, closed.length)}</div><div class="kpi__sub">${meetings.length} z ${closed.length} uzavřených</div></div>
     `;
@@ -420,9 +532,10 @@ async function exportCsv() {
             const snap = await getDocs(query(collection(db, 'leads'), orderBy('receivedAt', 'desc')));
             all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         }
-        const since = statsDays ? new Date(Date.now() - statsDays * 86400000) : null;
+        const period = getPeriod();
+        if (period.invalid) return showToast('Vyplň vlastní období (od–do)');
         const rows = all
-            .filter(l => !since || toDate(l.receivedAt) >= since)
+            .filter(l => inPeriod(l, period))
             .sort((a, b) => toDate(b.receivedAt) - toDate(a.receivedAt));
         if (!rows.length) return showToast('Za zvolené období nejsou žádné leady');
 
@@ -431,7 +544,7 @@ async function exportCsv() {
         const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `leady-${statsDays ? `${statsDays}-dni` : 'vse'}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `leady-${period.slug}.csv`;
         document.body.appendChild(a);
         a.click();
         a.remove();

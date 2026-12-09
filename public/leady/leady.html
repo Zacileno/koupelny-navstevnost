@@ -118,12 +118,13 @@ const OUTCOME_LABELS = {
     info: 'Informace poskytnuta',
     will_call: 'Ozve se sám',
     out_of_scope: 'Mimo nabídku',
+    no_interest: 'Nic nechtějí / omyl',
     unreachable: 'Nedovoláno',
     spam: 'Spam / test / duplicita',
     legacy: 'Historie ze sheetu',
 };
 // Výsledky, u kterých proběhl hovor — při uzavření se zapíše i pokus "Dovoláno".
-const REACHED_OUTCOMES = ['meeting', 'info', 'will_call', 'out_of_scope'];
+const REACHED_OUTCOMES = ['meeting', 'info', 'will_call', 'out_of_scope', 'no_interest'];
 const CHANNEL_LABELS = { google: 'Google', meta: 'Meta', bing: 'Bing', seznam: 'Seznam', direct: 'Přímo / neznámý' };
 const STUDIO_LABELS = { praha: 'Praha', brno: 'Brno', hradec: 'Hradec Králové', pardubice: 'Pardubice' };
 const RAYNET_RE = /^https:\/\/([a-z0-9-]+\.)*raynet\.cz\//i;

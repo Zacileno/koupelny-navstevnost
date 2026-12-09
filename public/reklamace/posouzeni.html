@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Posouzení reklamací — Koupelny Syrový</title>
+    <link rel="icon" href="../favicon.ico">
+    <link rel="stylesheet" href="../shared/shared.css">
+    <link rel="stylesheet" href="reklamace.css">
+</head>
+<body>
+<div class="topbar">
+    <img src="../logo.png" alt="Koupelny Syrový" class="topbar__logo">
+    <span class="topbar__title">Posouzení reklamací</span>
+    <div class="topbar__user">
+        <a href="reklamace.html" id="formLink" class="btn btn--ghost btn--sm">Nová žádost</a>
+        <span class="topbar__user-name" id="userName">…</span>
+        <button class="btn-logout" id="logoutBtn">Odhlásit</button>
+    </div>
+</div>
+
+<div class="page-wrap">
+    <div id="noAccess" class="empty-state" style="display:none">Posouzení reklamací je jen pro provozního ředitele. <a href="reklamace.html" class="text-blue">Zpět na moje žádosti</a></div>
+    <div id="readOnlyInfo" class="info-box" style="display:none; margin-bottom:12px">Jen pro čtení — rozhoduje provozní ředitel.</div>
+
+    <div id="app" style="display:none">
+        <div class="tabs">
+            <button data-tab="queue" class="active">K posouzení<span class="count" id="queueCount">0</span></button>
+            <button data-tab="evidence">Evidence</button>
+            <button data-tab="summary">Souhrn za měsíc</button>
+        </div>
+
+        <!-- FRONTA -->
+        <section data-panel="queue">
+            <div id="queueList"></div>
+        </section>
+
+        <!-- EVIDENCE -->
+        <section data-panel="evidence" style="display:none">
+            <div class="toolbar">
+                <input type="search" id="fText" placeholder="Hledat (klient, zakázka, zboží, číslo)">
+                <select id="fStatus"><option value="">Všechny stavy</option></select>
+                <select id="fType"><option value="">Oba typy</option></select>
+                <select id="fSales"><option value="">Všichni obchodníci</option></select>
+                <select id="fPerson"><option value="">Všichni viníci</option></select>
+                <select id="fParty"><option value="">Všechny odpovědnosti</option></select>
+                <label class="text-dim" style="font-size:12px">Podáno od <input type="date" id="fFrom"></label>
+                <label class="text-dim" style="font-size:12px">do <input type="date" id="fTo"></label>
+                <span class="spacer"></span>
+                <button class="btn btn--ghost btn--sm" id="exportBtn">⤓ Export CSV</button>
+            </div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr>
+                        <th>Číslo</th><th>Podáno</th><th>Typ</th><th>Obchodník</th><th>Klient / zakázka</th>
+                        <th class="num">Hodnota</th><th>Stav</th><th>Odpovědnost</th><th class="num">Dopad</th><th class="num">Provize</th><th>Realizace</th>
+                    </tr></thead>
+                    <tbody id="evidenceBody"></tbody>
+                </table>
+            </div>
+            <div class="form-hint mt-8" id="evidenceCount"></div>
+        </section>
+
+        <!-- SOUHRN -->
+        <section data-panel="summary" style="display:none">
+            <div class="toolbar">
+                <button class="btn btn--ghost btn--sm" id="mPrev">‹</button>
+                <input type="month" id="month">
+                <button class="btn btn--ghost btn--sm" id="mNext">›</button>
+                <span class="form-hint">Počítá se podle data rozhodnutí. Částky na osobu = podle podílu odpovědnosti.</span>
+                <span class="spacer"></span>
+                <button class="btn btn--ghost btn--sm" id="summaryExport">⤓ Export CSV</button>
+            </div>
+            <div class="kpis" id="kpis"></div>
+            <h3 class="mt-12" style="margin-bottom:8px">Po lidech (viníci)</h3>
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>Jméno</th><th class="num">Žádostí</th><th class="num">Finanční dopad</th><th class="num">Krácení provize</th><th>Žádosti</th></tr></thead>
+                <tbody id="byPerson"></tbody>
+            </table></div>
+            <h3 class="mt-20" style="margin-bottom:8px">Podle odpovědnosti</h3>
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>Odpovědnost</th><th class="num">Žádostí</th><th class="num">Finanční dopad</th></tr></thead>
+                <tbody id="byParty"></tbody>
+            </table></div>
+        </section>
+    </div>
+</div>
+
+<!-- DETAIL -->
+<div class="modal-bg" id="modalBg">
+    <div class="modal">
+        <div class="modal__head">
+            <div>
+                <div class="c-card__num" id="mNum"></div>
+                <h2 id="mTitle" style="font-size:18px"></h2>
+                <div class="c-card__meta" id="mMeta"></div>
+            </div>
+            <button class="modal__close" id="modalClose">×</button>
+        </div>
+        <div class="detail-grid">
+            <div class="detail-section" id="mRequest"></div>
+            <div class="detail-section">
+                <h3>Rozhodnutí</h3>
+                <form id="decisionForm" novalidate>
+                    <div class="form-group">
+                        <label for="dStatus">Rozhodnutí</label>
+                        <select id="dStatus">
+                            <option value="approved">Schváleno</option>
+                            <option value="rejected">Zamítnuto</option>
+                            <option value="needs_info">Vrátit k doplnění</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="dNote" id="dNoteLabel">Odůvodnění</label>
+                        <textarea id="dNote" rows="3"></textarea>
+                    </div>
+                    <div id="decisionDetail">
+                        <div class="form-group">
+                            <label>Odpovědnost (podíl v %)</label>
+                            <div id="respRows"></div>
+                            <button type="button" class="btn btn--ghost btn--sm" id="addResp">+ Další odpovědnost</button>
+                            <span class="form-hint" id="respSum"></span>
+                        </div>
+                        <div class="form-row--2">
+                            <div class="form-group">
+                                <label for="dImpact">Finanční dopad (Kč)</label>
+                                <input id="dImpact" type="number" min="0" step="1">
+                            </div>
+                            <div class="form-group">
+                                <label for="dImpactNote">Rozpis dopadu</label>
+                                <input id="dImpactNote" type="text" placeholder="např. poplatek dodavatele + doprava">
+                            </div>
+                        </div>
+                        <div class="form-row--2">
+                            <div class="form-group">
+                                <label for="dCommKind">Dopad na provizi</label>
+                                <select id="dCommKind"></select>
+                            </div>
+                            <div class="form-group">
+                                <label for="dCommAmount">Krácení provize (Kč)</label>
+                                <input id="dCommAmount" type="number" min="0" step="1">
+                            </div>
+                        </div>
+                        <div class="form-row--2">
+                            <div class="form-group">
+                                <label for="dFulfill">Stav realizace</label>
+                                <select id="dFulfill"><option value="">—</option></select>
+                            </div>
+                            <div class="form-group">
+                                <label for="dDoneAt">Datum dokončení</label>
+                                <input id="dDoneAt" type="date">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-error" id="dError" style="display:none"></div>
+                    <button type="submit" class="btn btn--primary" id="dSave" style="width:100%">Uložit</button>
+                </form>
+                <h3>Historie</h3>
+                <div class="history" id="mHistory"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+import { requireAuth, signOutUser, showToast } from '../shared/auth-common.js';
+import {
+    DEMO, TYPE_LABELS, YES_NO_NA, STATUS_LABELS, OPEN_STATUSES, statusBadgeClass, PARTIES, COMMISSION_LABELS,
+    FULFILLMENT_LABELS, HISTORY_LABELS, fmtDate, fmtKc, esc, itemsTotal, computeViewers, shareForPerson, toDate,
+    downloadCsv, loadUsers, loadDeciders, watchAll, updateComplaint,
+} from './reklamace-common.js';
+
+let session = null;
+let users = {};
+let all = [];
+let canEdit = false;
+let current = null;
+
+const $ = id => document.getElementById(id);
+const userName = s => users[s]?.name ?? s ?? '';
+const opts = (obj) => Object.entries(obj).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+
+async function init() {
+    if (DEMO) {
+        session = { slug: 'jan-lagron', profile: { name: 'Jan Lagron (demo)' } };
+        $('formLink').href = 'reklamace.html?demo=1';
+    } else {
+        session = await requireAuth('/login.html');
+        if (!session) return;
+    }
+    $('userName').textContent = session.profile?.name ?? session.slug;
+    $('logoutBtn').addEventListener('click', () => DEMO ? location.reload() : signOutUser('/login.html'));
+
+    const [u, deciders] = await Promise.all([loadUsers(), loadDeciders()]);
+    users = u;
+    canEdit = DEMO || deciders.includes(session.slug);
+    const canRead = canEdit || ['admin', 'hr'].includes(session.profile?.platformRole);
+    if (!canRead) { $('noAccess').style.display = ''; return; }
+    if (!canEdit) $('readOnlyInfo').style.display = '';
+    $('app').style.display = '';
+
+    setupFilters();
+    setupTabs();
+    setupModal();
+    setupSummary();
+
+    watchAll(list => {
+        all = list.sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
+        renderAll();
+        if (current) { const fresh = all.find(c => c.id === current.id); if (fresh) current = fresh; }
+    }, err => {
+        console.error(err);
+        $('queueList').innerHTML = `<div class="empty-state">Nepodařilo se načíst žádosti (${esc(err.message)}).</div>`;
+    });
+}
+
+function renderAll() {
+    renderQueue();
+    renderEvidence();
+    renderSummary();
+}
+
+// === ZÁLOŽKY ===
+function setupTabs() {
+    document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+        document.querySelectorAll('[data-panel]').forEach(p => { p.style.display = p.dataset.panel === b.dataset.tab ? '' : 'none'; });
+    }));
+}
+
+// === FRONTA ===
+function renderQueue() {
+    const open = all.filter(c => OPEN_STATUSES.includes(c.status))
+        .sort((a, b) => (b.urgent - a.urgent) || ((toDate(a.createdAt) || 0) - (toDate(b.createdAt) || 0)));
+    $('queueCount').textContent = open.length;
+    document.title = `${open.length ? `(${open.length}) ` : ''}Posouzení reklamací — Koupelny Syrový`;
+    const el = $('queueList');
+    if (!open.length) { el.innerHTML = '<div class="empty-state">Nic nečeká na posouzení. 🎉</div>'; return; }
+    el.innerHTML = '';
+    for (const c of open) {
+        const card = document.createElement('div');
+        card.className = 'card card--clickable c-card';
+        card.innerHTML = `
+            <div class="c-card__head">
+                <span><span class="c-card__num">${esc(c.number || '…')}</span>
+                    <span class="chip">${esc(TYPE_LABELS[c.type] || '')}</span>
+                    ${c.urgent ? '<span class="chip chip--danger">urgentní</span>' : ''}
+                    <span class="chip chip--gold">${esc(c.reason)}</span></span>
+                <span class="badge ${statusBadgeClass(c.status)}">${esc(STATUS_LABELS[c.status])}</span>
+            </div>
+            <div class="c-card__title">${esc(c.client?.name)} · zakázka ${esc(c.orderNumber)} · ${fmtKc(itemsTotal(c))}</div>
+            <div class="c-card__meta">${esc((c.items || []).map(i => `${i.name} (${i.qty} ks)`).join(', '))}</div>
+            <div class="c-card__meta">${fmtDate(c.createdAt, true)} · podal(a) ${esc(userName(c.createdBy))} · obchodník ${esc(userName(c.salesSlug))}</div>`;
+        card.addEventListener('click', () => openModal(c.id));
+        el.appendChild(card);
+    }
+}
+
+// === EVIDENCE ===
+function setupFilters() {
+    $('fStatus').insertAdjacentHTML('beforeend', opts(STATUS_LABELS));
+    $('fType').insertAdjacentHTML('beforeend', opts(TYPE_LABELS));
+    $('fParty').insertAdjacentHTML('beforeend', opts(Object.fromEntries(Object.entries(PARTIES).map(([k, v]) => [k, v.label]))));
+    const people = Object.entries(users).filter(([, u]) => !u.external).sort((a, b) => a[1].name.localeCompare(b[1].name, 'cs'));
+    const peopleOpts = people.map(([s, u]) => `<option value="${esc(s)}">${esc(u.name)}</option>`).join('');
+    $('fSales').insertAdjacentHTML('beforeend', peopleOpts);
+    $('fPerson').insertAdjacentHTML('beforeend', peopleOpts);
+    ['fText', 'fStatus', 'fType', 'fSales', 'fPerson', 'fParty', 'fFrom', 'fTo'].forEach(id => $(id).addEventListener('input', renderEvidence));
+    $('exportBtn').addEventListener('click', exportEvidence);
+}
+
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function filtered() {
+    const t = norm($('fText').value).split(/\s+/).filter(Boolean);
+    const from = $('fFrom').value ? new Date($('fFrom').value + 'T00:00:00') : null;
+    const to = $('fTo').value ? new Date($('fTo').value + 'T23:59:59') : null;
+    return all.filter(c => {
+        if ($('fStatus').value && c.status !== $('fStatus').value) return false;
+        if ($('fType').value && c.type !== $('fType').value) return false;
+        if ($('fSales').value && c.salesSlug !== $('fSales').value) return false;
+        if ($('fPerson').value && !(c.responsibility || []).some(r => r.personSlug === $('fPerson').value)) return false;
+        if ($('fParty').value && !(c.responsibility || []).some(r => r.party === $('fParty').value)) return false;
+        const d = toDate(c.createdAt);
+        if (from && d && d < from) return false;
+        if (to && d && d > to) return false;
+        if (t.length) {
+            const hay = norm([c.number, c.client?.name, c.client?.phone, c.orderNumber, c.description,
+                ...(c.items || []).flatMap(i => [i.name, i.code])].join(' '));
+            if (!t.every(w => hay.includes(w))) return false;
+        }
+        return true;
+    });
+}
+
+function respText(c) {
+    return (c.responsibility || []).map(r =>
+        `${PARTIES[r.party]?.label || r.party}${r.personSlug ? ' – ' + userName(r.personSlug) : ''}${(c.responsibility.length > 1 || r.sharePct !== 100) ? ` (${r.sharePct} %)` : ''}`).join(', ');
+}
+
+function renderEvidence() {
+    const rows = filtered();
+    $('evidenceBody').innerHTML = rows.map(c => `
+        <tr class="clickable" data-id="${esc(c.id)}">
+            <td><strong class="text-blue">${esc(c.number)}</strong>${c.urgent ? ' <span class="chip chip--danger">!</span>' : ''}</td>
+            <td>${fmtDate(c.createdAt)}</td>
+            <td>${esc(TYPE_LABELS[c.type] || '')}</td>
+            <td>${esc(userName(c.salesSlug))}</td>
+            <td>${esc(c.client?.name)}<div class="text-dim" style="font-size:12px">${esc(c.orderNumber)}</div></td>
+            <td class="num">${fmtKc(itemsTotal(c))}</td>
+            <td><span class="badge ${statusBadgeClass(c.status)}">${esc(STATUS_LABELS[c.status])}</span></td>
+            <td>${esc(respText(c))}</td>
+            <td class="num">${c.impactKc != null ? fmtKc(c.impactKc) : ''}</td>
+            <td class="num">${c.commission?.amountKc ? fmtKc(c.commission.amountKc) : (c.commission ? esc(COMMISSION_LABELS[c.commission.kind]) : '')}</td>
+            <td>${esc(FULFILLMENT_LABELS[c.fulfillment?.state] || '')}</td>
+        </tr>`).join('') || '<tr><td colspan="11" class="text-dim">Nic neodpovídá filtru.</td></tr>';
+    $('evidenceCount').textContent = `${rows.length} z ${all.length} žádostí`;
+    document.querySelectorAll('#evidenceBody tr[data-id]').forEach(tr => tr.addEventListener('click', () => openModal(tr.dataset.id)));
+}
+
+function exportEvidence() {
+    const rows = filtered();
+    if (!rows.length) return showToast('Nic k exportu');
+    const header = ['ID', 'Datum žádosti', 'Typ', 'Podal(a)', 'Obchodník', 'Číslo zakázky', 'Klient', 'Telefon klienta',
+        'Zboží', 'Hodnota (Kč)', 'Důvod podle podávajícího', 'Popis', 'Instalováno', 'Na míru', 'Navrhované řešení', 'Urgentní',
+        'Fotky a podklady', 'Rozhodnutí', 'Datum rozhodnutí', 'Schválil', 'Odůvodnění', 'Odpovědnost', 'Finanční dopad (Kč)', 'Rozpis dopadu',
+        'Dopad na provizi', 'Krácení provize (Kč)', 'Stav realizace', 'Datum dokončení', 'Historie'];
+    const data = rows.map(c => [
+        c.number, fmtDate(c.createdAt), TYPE_LABELS[c.type] || '', userName(c.createdBy), userName(c.salesSlug), c.orderNumber,
+        c.client?.name, c.client?.phone,
+        (c.items || []).map(i => `${i.name}${i.code ? ' [' + i.code + ']' : ''} × ${i.qty}${i.valueKc != null ? ' = ' + i.valueKc + ' Kč' : ''}`).join('\n'),
+        itemsTotal(c), c.reason, c.description, YES_NO_NA[c.installed] || '', YES_NO_NA[c.customMade] || '', c.proposal, c.urgent ? 'Ano' : 'Ne',
+        [...(c.photos || []).map(p => p.url), ...(c.links || [])].join('\n'),
+        STATUS_LABELS[c.status], fmtDate(c.decision?.at), userName(c.decision?.by), c.decision?.note, respText(c),
+        c.impactKc ?? '', c.impactNote, COMMISSION_LABELS[c.commission?.kind] || '', c.commission?.amountKc ?? '',
+        FULFILLMENT_LABELS[c.fulfillment?.state] || '', fmtDate(c.fulfillment?.doneAt),
+        (c.history || []).map(h => `${fmtDate(h.at, true)} · ${HISTORY_LABELS[h.action] || h.action} · ${userName(h.by)}${h.note ? ' · ' + h.note : ''}`).join('\n'),
+    ]);
+    downloadCsv(`reklamace-${new Date().toISOString().slice(0, 10)}.csv`, header, data);
+}
+
+// === SOUHRN ZA MĚSÍC ===
+function setupSummary() {
+    const now = new Date();
+    $('month').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const shift = d => {
+        const [y, m] = $('month').value.split('-').map(Number);
+        const n = new Date(y, m - 1 + d, 1);
+        $('month').value = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`;
+        renderSummary();
+    };
+    $('mPrev').addEventListener('click', () => shift(-1));
+    $('mNext').addEventListener('click', () => shift(1));
+    $('month').addEventListener('input', renderSummary);
+    $('summaryExport').addEventListener('click', exportSummary);
+}
+
+function summaryData() {
+    const [y, m] = ($('month').value || '').split('-').map(Number);
+    const inMonth = v => { const d = toDate(v); return d && d.getFullYear() === y && d.getMonth() === m - 1; };
+    const submitted = all.filter(c => inMonth(c.createdAt) && c.status !== 'cancelled');
+    const decided = all.filter(c => ['approved', 'rejected'].includes(c.status) && inMonth(c.decision?.at));
+    const persons = {};
+    const parties = {};
+    for (const c of decided) {
+        for (const r of c.responsibility || []) {
+            const share = (Number(r.sharePct) || 0) / 100;
+            const p = parties[r.party] ??= { count: 0, impact: 0 };
+            p.count++; p.impact += (c.impactKc || 0) * share;
+        }
+        const slugs = [...new Set((c.responsibility || []).map(r => r.personSlug).filter(Boolean))];
+        for (const s of slugs) {
+            const share = shareForPerson(c, s) / 100;
+            const p = persons[s] ??= { count: 0, impact: 0, commission: 0, numbers: [] };
+            p.count++;
+            p.impact += (c.impactKc || 0) * share;
+            p.commission += (c.commission?.amountKc || 0) * share;
+            p.numbers.push(c.number);
+        }
+    }
+    return {
+        submitted, decided, persons, parties,
+        impact: decided.reduce((s, c) => s + (c.impactKc || 0), 0),
+        commission: decided.reduce((s, c) => s + (c.commission?.amountKc || 0), 0),
+    };
+}
+
+function renderSummary() {
+    if (!$('month').value) return;
+    const d = summaryData();
+    const kpi = (l, v) => `<div class="kpi"><div class="kpi__label">${l}</div><div class="kpi__value">${v}</div></div>`;
+    $('kpis').innerHTML = kpi('Podáno', d.submitted.length) + kpi('Rozhodnuto', d.decided.length) +
+        kpi('Schváleno', d.decided.filter(c => c.status === 'approved').length) +
+        kpi('Finanční dopad', fmtKc(Math.round(d.impact))) + kpi('Krácení provizí', fmtKc(Math.round(d.commission)));
+    const persons = Object.entries(d.persons).sort((a, b) => b[1].impact - a[1].impact);
+    $('byPerson').innerHTML = persons.map(([s, p]) => `<tr><td>${esc(userName(s))}</td><td class="num">${p.count}</td>
+        <td class="num">${fmtKc(Math.round(p.impact))}</td><td class="num">${fmtKc(Math.round(p.commission))}</td><td class="text-dim">${esc(p.numbers.join(', '))}</td></tr>`).join('')
+        || '<tr><td colspan="5" class="text-dim">Žádný konkrétní viník v tomto měsíci.</td></tr>';
+    $('byParty').innerHTML = Object.entries(d.parties).sort((a, b) => b[1].impact - a[1].impact).map(([k, p]) =>
+        `<tr><td>${esc(PARTIES[k]?.label || k)}</td><td class="num">${p.count}</td><td class="num">${fmtKc(Math.round(p.impact))}</td></tr>`).join('')
+        || '<tr><td colspan="3" class="text-dim">Žádná rozhodnutí v tomto měsíci.</td></tr>';
+}
+
+function exportSummary() {
+    const d = summaryData();
+    const rows = Object.entries(d.persons).map(([s, p]) => [userName(s), p.count, Math.round(p.impact), Math.round(p.commission), p.numbers.join(', ')]);
+    if (!rows.length) return showToast('V tomto měsíci není co exportovat');
+    downloadCsv(`reklamace-souhrn-${$('month').value}.csv`, ['Jméno', 'Žádostí', 'Finanční dopad (Kč)', 'Krácení provize (Kč)', 'Žádosti'], rows);
+}
+
+// === DETAIL A ROZHODNUTÍ ===
+function setupModal() {
+    $('modalClose').addEventListener('click', closeModal);
+    $('modalBg').addEventListener('click', e => { if (e.target === $('modalBg')) closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+    $('dCommKind').innerHTML = opts(COMMISSION_LABELS);
+    $('dFulfill').insertAdjacentHTML('beforeend', opts(FULFILLMENT_LABELS));
+    $('dStatus').addEventListener('input', onStatusChange);
+    $('addResp').addEventListener('click', () => { addRespRow({ party: 'sales', sharePct: 0 }); updateRespSum(); });
+    $('dFulfill').addEventListener('input', () => {
+        if ($('dFulfill').value === 'done' && !$('dDoneAt').value) $('dDoneAt').value = new Date().toISOString().slice(0, 10);
+    });
+    $('decisionForm').addEventListener('submit', onSave);
+}
+
+function closeModal() { $('modalBg').classList.remove('open'); current = null; }
+
+function openModal(id) {
+    current = all.find(c => c.id === id);
+    if (!current) return;
+    const c = current;
+    $('mNum').textContent = `${c.number} · ${TYPE_LABELS[c.type] || ''}`;
+    $('mTitle').textContent = `${c.client?.name ?? ''} · zakázka ${c.orderNumber ?? ''}`;
+    $('mMeta').innerHTML = `<span class="badge ${statusBadgeClass(c.status)}">${esc(STATUS_LABELS[c.status])}</span> · podáno ${fmtDate(c.createdAt, true)}${c.urgent ? ' · <span class="chip chip--danger">urgentní</span>' : ''}`;
+
+    const photos = (c.photos || []).map(p => /\.pdf$/i.test(p.name)
+        ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;font-size:11px">📄 ${esc(p.name)}</a>`
+        : `<a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="${esc(p.name)}"></a>`).join('');
+    const links = (c.links || []).map(l => /^https?:\/\//i.test(l)
+        ? `<a class="text-blue" href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a>` : esc(l)).join('<br>');
+    $('mRequest').innerHTML = `
+        <h3>Žádost</h3>
+        <dl class="kv">
+            <dt>Podal(a)</dt><dd>${esc(userName(c.createdBy))}</dd>
+            <dt>Obchodník</dt><dd>${esc(userName(c.salesSlug))}</dd>
+            <dt>Klient</dt><dd>${esc(c.client?.name)}${c.client?.phone ? ' · <a class="text-blue" href="tel:' + esc(c.client.phone) + '">' + esc(c.client.phone) + '</a>' : ''}</dd>
+            <dt>Důvod</dt><dd>${esc(c.reason)}</dd>
+            <dt>Popis</dt><dd>${esc(c.description)}</dd>
+            <dt>Instalováno</dt><dd>${esc(YES_NO_NA[c.installed] || '')}</dd>
+            <dt>Na míru</dt><dd>${esc(YES_NO_NA[c.customMade] || '')}</dd>
+            ${c.proposal ? `<dt>Navrhuje</dt><dd>${esc(c.proposal)}</dd>` : ''}
+        </dl>
+        <h3>Zboží</h3>
+        <table class="table" style="font-size:13px"><thead><tr><th>Název</th><th>Kód</th><th class="num">Ks</th><th class="num">Kč</th></tr></thead><tbody>
+            ${(c.items || []).map(i => `<tr><td>${esc(i.name)}</td><td>${esc(i.code)}</td><td class="num">${esc(i.qty)}</td><td class="num">${i.valueKc != null ? fmtKc(i.valueKc) : ''}</td></tr>`).join('')}
+            <tr><td colspan="3"><strong>Celkem</strong></td><td class="num"><strong>${fmtKc(itemsTotal(c))}</strong></td></tr>
+        </tbody></table>
+        ${photos ? `<h3>Fotky</h3><div class="photos">${photos}</div>` : ''}
+        ${links ? `<h3>Podklady</h3><div style="font-size:13px; word-break:break-all">${links}</div>` : ''}`;
+
+    // Formulář rozhodnutí
+    $('dStatus').value = ['approved', 'rejected', 'needs_info'].includes(c.status) ? c.status : 'approved';
+    $('dNote').value = ['approved', 'rejected'].includes(c.status) ? (c.decision?.note ?? '') : '';
+    $('respRows').innerHTML = '';
+    const resp = c.responsibility?.length ? c.responsibility : [{ party: 'sales', sharePct: 100, personSlug: c.salesSlug }];
+    resp.forEach(addRespRow);
+    updateRespSum();
+    $('dImpact').value = c.impactKc ?? '';
+    $('dImpactNote').value = c.impactNote ?? '';
+    $('dCommKind').value = c.commission?.kind ?? 'undecided';
+    $('dCommAmount').value = c.commission?.amountKc ?? '';
+    $('dFulfill').value = c.fulfillment?.state ?? '';
+    const done = toDate(c.fulfillment?.doneAt);
+    $('dDoneAt').value = done ? new Date(done.getTime() - done.getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '';
+    $('dError').style.display = 'none';
+    onStatusChange();
+    $('decisionForm').querySelectorAll('input, select, textarea, button').forEach(el => { el.disabled = !canEdit || c.status === 'cancelled'; });
+    $('dSave').style.display = canEdit && c.status !== 'cancelled' ? '' : 'none';
+
+    $('mHistory').innerHTML = (c.history || []).slice().reverse().map(h =>
+        `<div>${fmtDate(h.at, true)} · <strong>${esc(HISTORY_LABELS[h.action] || h.action)}</strong> · ${esc(userName(h.by))}${h.note ? ' — ' + esc(h.note) : ''}</div>`).join('');
+    $('modalBg').classList.add('open');
+}
+
+function onStatusChange() {
+    const s = $('dStatus').value;
+    $('decisionDetail').style.display = s === 'needs_info' ? 'none' : '';
+    $('dNoteLabel').textContent = s === 'needs_info' ? 'Co má podávající doplnit *' : (s === 'rejected' ? 'Odůvodnění *' : 'Odůvodnění');
+}
+
+function personOptions(selected) {
+    const people = Object.entries(users).filter(([, u]) => !u.external).sort((a, b) => a[1].name.localeCompare(b[1].name, 'cs'));
+    return '<option value="">Vyberte člověka…</option>' +
+        people.map(([s, u]) => `<option value="${esc(s)}"${s === selected ? ' selected' : ''}>${esc(u.name)}</option>`).join('');
+}
+
+function addRespRow(r) {
+    const row = document.createElement('div');
+    row.className = 'resp-row';
+    row.innerHTML = `
+        <select class="r-party">${Object.entries(PARTIES).map(([k, v]) => `<option value="${k}"${k === r.party ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
+        <select class="r-person">${personOptions(r.personSlug)}</select>
+        <input class="r-share" type="number" min="0" max="100" step="1" value="${esc(r.sharePct ?? 100)}" title="Podíl v %">
+        <button type="button" class="rm" title="Odebrat">×</button>`;
+    const sync = () => {
+        const person = PARTIES[row.querySelector('.r-party').value]?.person;
+        row.querySelector('.r-person').style.visibility = person ? '' : 'hidden';
+        if (!person) row.querySelector('.r-person').value = '';
+    };
+    row.querySelector('.r-party').addEventListener('input', sync);
+    row.querySelector('.r-share').addEventListener('input', updateRespSum);
+    row.querySelector('.rm').addEventListener('click', () => { row.remove(); updateRespSum(); });
+    sync();
+    $('respRows').appendChild(row);
+}
+
+function readResp() {
+    return [...$('respRows').children].map(row => ({
+        party: row.querySelector('.r-party').value,
+        personSlug: row.querySelector('.r-person').value || null,
+        sharePct: Number(row.querySelector('.r-share').value) || 0,
+    }));
+}
+
+function updateRespSum() {
+    const sum = readResp().reduce((s, r) => s + r.sharePct, 0);
+    $('respSum').textContent = ` Součet ${sum} %`;
+    $('respSum').className = 'form-hint ' + (sum === 100 ? 'text-success' : 'text-danger');
+}
+
+async function onSave(e) {
+    e.preventDefault();
+    if (!current || !canEdit) return;
+    const c = current;
+    const status = $('dStatus').value;
+    const note = $('dNote').value.trim();
+    const err = msg => { $('dError').textContent = msg; $('dError').style.display = ''; };
+    $('dError').style.display = 'none';
+
+    if (status === 'needs_info') {
+        if (!note) return err('Napište, co má podávající doplnit.');
+        await save(c, { status: 'needs_info' }, 'needs_info', note);
+        return;
+    }
+
+    const resp = readResp();
+    if (!resp.length) return err('Určete alespoň jednu odpovědnost.');
+    if (resp.reduce((s, r) => s + r.sharePct, 0) !== 100) return err('Součet podílů odpovědnosti musí být 100 %.');
+    if (resp.some(r => PARTIES[r.party]?.person && !r.personSlug)) return err('U interní odpovědnosti vyberte konkrétního člověka.');
+    const commKind = $('dCommKind').value;
+    const commAmount = $('dCommAmount').value === '' ? null : Number($('dCommAmount').value);
+    if (status === 'rejected' && !note) return err('U zamítnutí napište odůvodnění.');
+    if (commAmount && !note) return err('U krácení provize napište odůvodnění.');
+    const fState = $('dFulfill').value;
+
+    const patch = {
+        status,
+        responsibility: resp,
+        impactKc: $('dImpact').value === '' ? null : Number($('dImpact').value),
+        impactNote: $('dImpactNote').value.trim(),
+        commission: { kind: commKind, amountKc: commAmount },
+        fulfillment: { state: fState || null, doneAt: $('dDoneAt').value ? new Date($('dDoneAt').value + 'T12:00:00') : null },
+    };
+    const statusChanged = status !== c.status;
+    patch.decision = {
+        by: statusChanged ? session.slug : (c.decision?.by ?? session.slug),
+        at: statusChanged || !c.decision?.at ? new Date() : toDate(c.decision.at),
+        note,
+    };
+    patch.viewers = computeViewers({ ...c, ...patch });
+    const action = statusChanged ? status
+        : (fState !== (c.fulfillment?.state ?? '') ? 'fulfillment' : 'updated');
+    const histNote = action === 'fulfillment' ? FULFILLMENT_LABELS[fState] || '' : (statusChanged ? note : '');
+    await save(c, patch, action, histNote);
+}
+
+async function save(c, patch, action, note) {
+    const btn = $('dSave');
+    btn.disabled = true;
+    try {
+        await updateComplaint(c, patch, session.slug, action, note);
+        showToast(`${c.number}: uloženo`, 'success');
+        closeModal();
+        if (DEMO) watchAll(list => { all = list.sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0)); renderAll(); });
+    } catch (e) {
+        console.error(e);
+        $('dError').textContent = 'Uložení se nepovedlo: ' + (e.message || e);
+        $('dError').style.display = '';
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+init();
+</script>
+</body>
+</html>

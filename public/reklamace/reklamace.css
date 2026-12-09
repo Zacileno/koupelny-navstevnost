@@ -1,0 +1,117 @@
+/* Modul Reklamace — doplněk ke shared/shared.css */
+
+.form-row--3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.form-row--2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .form-row--3, .form-row--2 { grid-template-columns: 1fr; } }
+
+.req { color: var(--gold); }
+
+.seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg label {
+    flex: 1; min-width: 120px; text-align: center; cursor: pointer;
+    padding: 10px 12px; border: 1px solid var(--border2); border-radius: var(--radius-sm);
+    font-size: 13px; color: var(--text-dim); transition: all .15s;
+}
+.seg input { display: none; }
+.seg input:checked + span { color: var(--text); }
+.seg label:has(input:checked) { border-color: var(--blue); background: var(--blue-dim); color: var(--text); }
+
+/* Položky zboží */
+.items { display: flex; flex-direction: column; gap: 8px; }
+.item-row {
+    display: grid; grid-template-columns: 2.2fr 1fr .6fr 1fr 32px; gap: 8px; align-items: center;
+    background: var(--surface3); border-radius: var(--radius-sm); padding: 8px;
+}
+.item-row input { margin: 0; }
+.item-row .rm { background: none; border: none; color: var(--danger); font-size: 18px; cursor: pointer; }
+@media (max-width: 640px) {
+    .item-row { grid-template-columns: 1fr 1fr; }
+    .item-row .item-name { grid-column: 1 / -1; }
+}
+.items-total { font-size: 13px; color: var(--text-dim); text-align: right; margin-top: 6px; }
+
+/* Fotky */
+.upload-area {
+    position: relative; border: 2px dashed var(--border2); border-radius: var(--radius-sm);
+    padding: 20px; text-align: center; cursor: pointer; color: var(--text-dim); font-size: 13px;
+}
+.upload-area:hover { border-color: var(--blue); background: var(--blue-dim); }
+.upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.photo-preview { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.photo-thumb { position: relative; width: 72px; height: 72px; border-radius: 6px; overflow: hidden; background: var(--surface3);
+    display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--text-dim); text-align: center; }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.photo-thumb button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--danger); border: none; color: #fff; cursor: pointer; line-height: 1; }
+.photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.photos a { display: block; width: 96px; height: 96px; border-radius: 6px; overflow: hidden; background: var(--surface3); }
+.photos img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Karty žádostí */
+.c-card { display: flex; flex-direction: column; gap: 6px; }
+.c-card__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.c-card__num { font-weight: 700; color: var(--blue); font-size: 13px; }
+.c-card__title { font-weight: 600; }
+.c-card__meta { font-size: 12px; color: var(--text-dim); }
+.chip { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface3); color: var(--text-dim); }
+.chip--gold { background: var(--gold-dim); color: var(--gold); }
+.chip--danger { background: var(--danger-dim); color: var(--danger); }
+.chip--new { background: var(--blue-dim); color: var(--blue); font-weight: 600; }
+
+.result-box { border-left: 3px solid var(--gold); background: var(--gold-dim); border-radius: 6px; padding: 10px 12px; font-size: 13px; }
+.result-box dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin-top: 6px; }
+.result-box dt { color: var(--text-dim); }
+.info-box { border-left: 3px solid var(--warning); background: var(--warning-dim); border-radius: 6px; padding: 10px 12px; font-size: 13px; }
+
+/* Záložky */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; flex-wrap: wrap; }
+.tabs button { background: none; border: none; color: var(--text-dim); font-family: var(--font); font-size: 14px; font-weight: 600;
+    padding: 10px 16px; cursor: pointer; border-bottom: 2px solid transparent; }
+.tabs button.active { color: var(--text); border-bottom-color: var(--blue); }
+.tabs .count { background: var(--blue); color: #fff; font-size: 11px; border-radius: 999px; padding: 1px 7px; margin-left: 6px; }
+
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.toolbar select, .toolbar input { width: auto; margin: 0; }
+.toolbar .spacer { flex: 1; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+.kpi__label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; }
+.kpi__value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+
+.table tr.clickable { cursor: pointer; }
+.table tr.clickable:hover td { background: var(--surface3); }
+.num { text-align: right; white-space: nowrap; }
+
+/* Modal s detailem */
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: flex-start; justify-content: center;
+    z-index: 100; overflow-y: auto; padding: 24px 12px; }
+.modal-bg.open { display: flex; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); width: 100%; max-width: 880px;
+    padding: 20px; box-shadow: var(--shadow); }
+.modal__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.modal__close { background: none; border: none; color: var(--text-dim); font-size: 24px; cursor: pointer; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .detail-grid { grid-template-columns: 1fr; } }
+.detail-section h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); margin: 12px 0 8px; }
+.kv { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; font-size: 13px; }
+.kv dt { color: var(--text-dim); }
+.kv dd { white-space: pre-wrap; word-break: break-word; }
+.resp-row { display: grid; grid-template-columns: 1.2fr 1.4fr 80px 32px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.resp-row select, .resp-row input { margin: 0; }
+.resp-row .rm { background: none; border: none; color: var(--danger); font-size: 18px; cursor: pointer; }
+.history { font-size: 12px; color: var(--text-dim); display: flex; flex-direction: column; gap: 4px; }
+.field-error { border-color: var(--danger) !important; }
+.form-error { color: var(--danger); font-size: 13px; margin: 8px 0; }
+
+/* Inputy mimo .form-group (řádky položek, toolbar, odpovědnost) */
+.item-row input, .toolbar select, .toolbar input, .resp-row select, .resp-row input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    color: var(--text); font-family: var(--font); font-size: 13px; padding: 9px 10px;
+}
+.toolbar select, .toolbar input { width: auto; }
+.item-row input:focus, .toolbar select:focus, .toolbar input:focus, .resp-row select:focus, .resp-row input:focus { outline: none; border-color: var(--blue); }
+input[type="date"], input[type="month"] { color-scheme: dark; }
+.form-group .seg label { text-transform: none; letter-spacing: 0; font-weight: 500; margin: 0; display: block; }
+.form-group .check { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text); cursor: pointer; }
+.form-group .check input { width: auto; }

@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reklamace — Koupelny Syrový</title>
+    <link rel="icon" href="../favicon.ico">
+    <link rel="stylesheet" href="../shared/shared.css">
+    <link rel="stylesheet" href="reklamace.css">
+</head>
+<body>
+<div class="topbar">
+    <img src="../logo.png" alt="Koupelny Syrový" class="topbar__logo">
+    <span class="topbar__title">Reklamace a vrácení zboží</span>
+    <div class="topbar__user">
+        <a href="posouzeni.html" id="deciderLink" class="btn btn--ghost btn--sm" style="display:none">Posouzení</a>
+        <span class="topbar__user-name" id="userName">…</span>
+        <button class="btn-logout" id="logoutBtn">Odhlásit</button>
+    </div>
+</div>
+
+<div class="page-wrap page-wrap--narrow">
+    <div class="section-header">
+        <h1 id="formTitle">Nová žádost</h1>
+    </div>
+
+    <div id="resubmitInfo" class="info-box" style="display:none; margin-bottom:12px"></div>
+
+    <div class="card">
+        <form id="form" novalidate>
+            <div class="form-group">
+                <label>Typ <span class="req">*</span></label>
+                <div class="seg" id="typeSeg">
+                    <label><input type="radio" name="type" value="claim"><span>Reklamace klienta</span></label>
+                    <label><input type="radio" name="type" value="return"><span>Vrácení zboží</span></label>
+                </div>
+                <div class="form-hint">Reklamace klienta = vada, poškození, nespokojenost. Vrácení zboží = špatně objednané, zaměřené, změna.</div>
+            </div>
+
+            <div class="form-row--2">
+                <div class="form-group">
+                    <label for="salesSlug">Obchodník na zakázce <span class="req">*</span></label>
+                    <select id="salesSlug"><option value="">Vyberte…</option></select>
+                </div>
+                <div class="form-group">
+                    <label for="orderNumber">Číslo zakázky <span class="req">*</span></label>
+                    <input id="orderNumber" type="text" autocomplete="off">
+                </div>
+            </div>
+
+            <div class="form-row--2">
+                <div class="form-group">
+                    <label for="clientName">Klient <span class="req">*</span></label>
+                    <input id="clientName" type="text" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="clientPhone">Telefon klienta</label>
+                    <input id="clientPhone" type="tel" autocomplete="off">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Zboží <span class="req">*</span></label>
+                <div class="items" id="items"></div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px">
+                    <button type="button" class="btn btn--ghost btn--sm" id="addItem">+ Přidat položku</button>
+                    <div class="items-total" id="itemsTotal"></div>
+                </div>
+                <div class="form-hint">Hodnota = prodejní cena s DPH za všechny kusy položky.</div>
+            </div>
+
+            <div class="form-group">
+                <label for="reason">Důvod podle vás <span class="req">*</span></label>
+                <select id="reason"><option value="">Vyberte…</option></select>
+                <div class="form-hint">Skutečnou odpovědnost určí až provozní ředitel.</div>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Popis situace <span class="req">*</span></label>
+                <textarea id="description" rows="4" placeholder="Co se stalo, kdy, jak to klient řeší…"></textarea>
+            </div>
+
+            <div class="form-row--2">
+                <div class="form-group">
+                    <label>Bylo zboží instalováno? <span class="req">*</span></label>
+                    <div class="seg" data-name="installed"></div>
+                </div>
+                <div class="form-group">
+                    <label>Je zboží upravené / na míru? <span class="req">*</span></label>
+                    <div class="seg" data-name="customMade"></div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="proposal">Navrhované řešení</label>
+                <textarea id="proposal" rows="2"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Fotodokumentace</label>
+                <div class="upload-area">
+                    <input type="file" id="photoInput" accept="image/*,.heic,.heif,application/pdf" multiple>
+                    📷 Klikněte nebo přetáhněte fotky (JPG, PNG, HEIC, PDF)
+                </div>
+                <div class="photo-preview" id="photoPreview"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="links">Odkazy na další podklady</label>
+                <textarea id="links" rows="2" placeholder="Jeden odkaz na řádek (Drive, e-mail, objednávka…)"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label class="check"><input type="checkbox" id="urgent"> Zboží už je vrácené nebo je to urgentní (mimořádná situace)</label>
+                <div class="form-hint">Bez schválení se zboží nevrací ani nestornuje objednávka, pokud nejde o mimořádnou situaci.</div>
+            </div>
+
+            <div class="form-error" id="formError" style="display:none"></div>
+            <button type="submit" class="btn btn--primary btn--login" id="submitBtn">Odeslat žádost</button>
+            <button type="button" class="btn btn--ghost" id="cancelEdit" style="display:none; width:100%; margin-top:8px">Zrušit úpravy</button>
+        </form>
+    </div>
+
+    <div class="section-header mt-20">
+        <h2>Moje žádosti</h2>
+    </div>
+    <div class="form-hint" style="margin:-8px 0 12px">Žádosti, které jste podali, kde jste obchodník na zakázce, nebo kde vám byla přiřazena odpovědnost.</div>
+    <div id="myList"><div class="loader"><div class="spinner"></div>Načítám…</div></div>
+</div>
+
+<script type="module">
+import { requireAuth, signOutUser, showToast } from '../shared/auth-common.js';
+import {
+    DEMO, TYPE_LABELS, REASONS, YES_NO_NA, STATUS_LABELS, statusBadgeClass, PARTIES, COMMISSION_LABELS,
+    FULFILLMENT_LABELS, HISTORY_LABELS, fmtDate, fmtKc, esc, itemsTotal, shareForPerson, toDate,
+    loadUsers, loadDeciders, listMine, newComplaintId, uploadPhotos, createComplaint, updateComplaint, convertIfHeic,
+} from './reklamace-common.js';
+
+let session = null;
+let users = {};
+let mine = [];
+let editing = null;      // žádost vrácená k doplnění, kterou právě upravuji
+let newPhotos = [];      // { file, previewUrl }
+let keptPhotos = [];     // už nahrané fotky při doplnění
+
+const $ = id => document.getElementById(id);
+const userName = s => users[s]?.name ?? s ?? '';
+
+async function init() {
+    if (DEMO) {
+        session = { slug: 'demo', profile: { name: 'Demo Uživatel' } };
+    } else {
+        session = await requireAuth('/login.html');
+        if (!session) return;
+    }
+    $('userName').textContent = session.profile?.name ?? session.slug;
+    $('logoutBtn').addEventListener('click', () => DEMO ? location.reload() : signOutUser('/login.html'));
+
+    const [u, deciders] = await Promise.all([loadUsers(), loadDeciders()]);
+    users = u;
+    if (DEMO || deciders.includes(session.slug) || ['admin', 'hr'].includes(session.profile?.platformRole)) {
+        $('deciderLink').style.display = '';
+        if (DEMO) $('deciderLink').href = 'posouzeni.html?demo=1';
+    }
+
+    buildForm();
+    resetForm();
+    await loadMine();
+}
+
+// === FORMULÁŘ ===
+
+function buildForm() {
+    const sales = Object.entries(users)
+        .filter(([, u]) => !u.external)
+        .sort((a, b) => (a[1].department === 'sales' ? 0 : 1) - (b[1].department === 'sales' ? 0 : 1) || a[1].name.localeCompare(b[1].name, 'cs'));
+    $('salesSlug').insertAdjacentHTML('beforeend',
+        sales.map(([s, u]) => `<option value="${esc(s)}">${esc(u.name)}${u.department === 'sales' ? '' : ' (' + esc(u.position || u.department || '') + ')'}</option>`).join(''));
+    $('reason').insertAdjacentHTML('beforeend', REASONS.map(r => `<option>${esc(r)}</option>`).join(''));
+    document.querySelectorAll('.seg[data-name]').forEach(el => {
+        el.innerHTML = Object.entries(YES_NO_NA).map(([v, l]) =>
+            `<label><input type="radio" name="${el.dataset.name}" value="${v}"><span>${l}</span></label>`).join('');
+    });
+
+    $('addItem').addEventListener('click', () => addItemRow());
+    $('items').addEventListener('input', updateTotal);
+    $('photoInput').addEventListener('change', onPhotos);
+    $('form').addEventListener('submit', onSubmit);
+    $('cancelEdit').addEventListener('click', () => { resetForm(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+}
+
+function addItemRow(it = {}) {
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML = `
+        <input class="item-name" placeholder="Název zboží *" value="${esc(it.name)}">
+        <input class="item-code" placeholder="Kód zboží" value="${esc(it.code)}">
+        <input class="item-qty" type="number" min="0" step="any" placeholder="Ks *" value="${esc(it.qty ?? '')}">
+        <input class="item-value" type="number" min="0" step="1" placeholder="Hodnota Kč" value="${esc(it.valueKc ?? '')}">
+        <button type="button" class="rm" title="Odebrat">×</button>`;
+    row.querySelector('.rm').addEventListener('click', () => {
+        if ($('items').children.length > 1) { row.remove(); updateTotal(); }
+    });
+    $('items').appendChild(row);
+    updateTotal();
+}
+
+function readItems() {
+    return [...$('items').children].map(r => ({
+        name: r.querySelector('.item-name').value.trim(),
+        code: r.querySelector('.item-code').value.trim(),
+        qty: r.querySelector('.item-qty').value === '' ? null : Number(r.querySelector('.item-qty').value),
+        valueKc: r.querySelector('.item-value').value === '' ? null : Number(r.querySelector('.item-value').value),
+    })).filter(it => it.name || it.code || it.qty !== null || it.valueKc !== null);
+}
+
+function updateTotal() {
+    const total = itemsTotal({ items: readItems() });
+    $('itemsTotal').textContent = total ? `Celkem ${fmtKc(total)}` : '';
+}
+
+async function onPhotos(e) {
+    const files = [...e.target.files];
+    e.target.value = '';
+    for (const f of files) newPhotos.push(await convertIfHeic(f));
+    renderPhotos();
+}
+
+function renderPhotos() {
+    const el = $('photoPreview');
+    el.innerHTML = '';
+    const add = (label, src, onRemove) => {
+        const d = document.createElement('div');
+        d.className = 'photo-thumb';
+        d.innerHTML = src ? `<img src="${esc(src)}" alt="">` : esc(label);
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = '×'; b.onclick = onRemove;
+        d.appendChild(b);
+        el.appendChild(d);
+    };
+    keptPhotos.forEach((p, i) => add(p.name, /\.pdf$/i.test(p.name) ? '' : p.url, () => { keptPhotos.splice(i, 1); renderPhotos(); }));
+    newPhotos.forEach((p, i) => add(p.file.name, p.previewUrl, () => { newPhotos.splice(i, 1); renderPhotos(); }));
+}
+
+function setRadio(name, v) {
+    document.querySelectorAll(`input[name="${name}"]`).forEach(i => { i.checked = i.value === v; });
+}
+function getRadio(name) {
+    return document.querySelector(`input[name="${name}"]:checked`)?.value ?? '';
+}
+
+function resetForm() {
+    editing = null;
+    newPhotos = []; keptPhotos = [];
+    $('form').reset();
+    $('items').innerHTML = '';
+    addItemRow();
+    const me = users[session.slug];
+    if (me && me.department === 'sales') $('salesSlug').value = session.slug;
+    $('formTitle').textContent = 'Nová žádost';
+    $('submitBtn').textContent = 'Odeslat žádost';
+    $('cancelEdit').style.display = 'none';
+    $('resubmitInfo').style.display = 'none';
+    $('formError').style.display = 'none';
+    document.querySelectorAll('.field-error').forEach(e => e.classList.remove('field-error'));
+    renderPhotos();
+}
+
+function fillForm(c) {
+    setRadio('type', c.type);
+    $('salesSlug').value = c.salesSlug ?? '';
+    $('orderNumber').value = c.orderNumber ?? '';
+    $('clientName').value = c.client?.name ?? '';
+    $('clientPhone').value = c.client?.phone ?? '';
+    $('items').innerHTML = '';
+    (c.items?.length ? c.items : [{}]).forEach(addItemRow);
+    $('reason').value = c.reason ?? '';
+    $('description').value = c.description ?? '';
+    setRadio('installed', c.installed);
+    setRadio('customMade', c.customMade);
+    $('proposal').value = c.proposal ?? '';
+    $('links').value = (c.links || []).join('\n');
+    $('urgent').checked = !!c.urgent;
+    keptPhotos = [...(c.photos || [])];
+    newPhotos = [];
+    renderPhotos();
+}
+
+function startResubmit(c) {
+    editing = c;
+    fillForm(c);
+    const ask = [...(c.history || [])].reverse().find(h => h.action === 'needs_info');
+    $('formTitle').textContent = `Doplnění ${c.number}`;
+    $('submitBtn').textContent = 'Odeslat doplněnou žádost';
+    $('cancelEdit').style.display = '';
+    $('resubmitInfo').style.display = '';
+    $('resubmitInfo').innerHTML = `<strong>Co doplnit (${esc(userName(ask?.by))}):</strong><br>${esc(ask?.note || '—')}`;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function validate() {
+    const errors = [];
+    const mark = (el, bad) => { el.classList.toggle('field-error', bad); if (bad) errors.push(el); };
+    mark($('typeSeg'), !getRadio('type'));
+    mark($('salesSlug'), !$('salesSlug').value);
+    mark($('orderNumber'), !$('orderNumber').value.trim());
+    mark($('clientName'), !$('clientName').value.trim());
+    mark($('reason'), !$('reason').value);
+    mark($('description'), !$('description').value.trim());
+    mark(document.querySelector('.seg[data-name="installed"]'), !getRadio('installed'));
+    mark(document.querySelector('.seg[data-name="customMade"]'), !getRadio('customMade'));
+    const items = readItems();
+    const badItems = !items.length || items.some(it => !it.name || !(it.qty > 0));
+    mark($('items'), badItems);
+    return { ok: !errors.length, items, first: errors[0] };
+}
+
+async function onSubmit(e) {
+    e.preventDefault();
+    const { ok, items, first } = validate();
+    if (!ok) {
+        $('formError').textContent = 'Vyplňte prosím povinná pole označená červeně (u zboží název a množství).';
+        $('formError').style.display = '';
+        first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+    }
+    $('formError').style.display = 'none';
+    const btn = $('submitBtn');
+    btn.disabled = true;
+    try {
+        const data = {
+            type: getRadio('type'),
+            salesSlug: $('salesSlug').value,
+            orderNumber: $('orderNumber').value.trim(),
+            client: { name: $('clientName').value.trim(), phone: $('clientPhone').value.trim() },
+            items,
+            reason: $('reason').value,
+            description: $('description').value.trim(),
+            installed: getRadio('installed'),
+            customMade: getRadio('customMade'),
+            proposal: $('proposal').value.trim(),
+            urgent: $('urgent').checked,
+            links: $('links').value.split('\n').map(s => s.trim()).filter(Boolean),
+        };
+        const id = editing ? editing.id : await newComplaintId();
+        let uploaded = [];
+        if (newPhotos.length) {
+            btn.textContent = 'Nahrávám fotky…';
+            uploaded = await uploadPhotos(id, newPhotos.map(p => p.file),
+                (i, n) => { btn.textContent = `Nahrávám fotky ${i}/${n}…`; });
+        }
+        data.photos = [...keptPhotos, ...uploaded];
+        btn.textContent = 'Odesílám…';
+
+        if (editing) {
+            const viewers = [...new Set([session.slug, data.salesSlug])];
+            await updateComplaint(editing, { ...data, status: 'resubmitted', viewers }, session.slug, 'resubmitted');
+            showToast(`Žádost ${editing.number} doplněna`, 'success');
+        } else {
+            const number = await createComplaint(id, data, session.slug);
+            showToast(`Žádost ${number} odeslána provoznímu řediteli`, 'success');
+        }
+        resetForm();
+        await loadMine();
+    } catch (err) {
+        console.error(err);
+        $('formError').textContent = 'Uložení se nepovedlo: ' + (err.message || err);
+        $('formError').style.display = '';
+    } finally {
+        btn.disabled = false;
+        btn.textContent = editing ? 'Odeslat doplněnou žádost' : 'Odeslat žádost';
+    }
+}
+
+// === MOJE ŽÁDOSTI ===
+
+const SEEN_KEY = 'ks-reklamace-seen';
+function seenMap() { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch { return {}; } }
+
+async function loadMine() {
+    try {
+        mine = await listMine(session.slug);
+    } catch (err) {
+        console.error(err);
+        $('myList').innerHTML = `<div class="empty-state">Nepodařilo se načíst žádosti (${esc(err.message)}).</div>`;
+        return;
+    }
+    mine.sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
+    renderMine();
+}
+
+function renderMine() {
+    const el = $('myList');
+    if (!mine.length) { el.innerHTML = '<div class="empty-state">Zatím žádné žádosti.</div>'; return; }
+    const seen = seenMap();
+    el.innerHTML = '';
+    for (const c of mine) {
+        const decidedAt = toDate(c.decision?.at);
+        const isNew = (decidedAt && (!seen[c.id] || seen[c.id] < decidedAt.getTime())) || c.status === 'needs_info';
+        const roles = [];
+        if (c.createdBy === session.slug) roles.push('Podal(a) jsem');
+        if (c.salesSlug === session.slug) roles.push('Obchodník na zakázce');
+        if ((c.responsibility || []).some(r => r.personSlug === session.slug)) roles.push('Moje odpovědnost');
+
+        const card = document.createElement('div');
+        card.className = 'card c-card';
+        card.innerHTML = `
+            <div class="c-card__head">
+                <span><span class="c-card__num">${esc(c.number || '…')}</span>
+                    <span class="chip">${esc(TYPE_LABELS[c.type] || '')}</span>
+                    ${c.urgent ? '<span class="chip chip--danger">urgentní</span>' : ''}
+                    ${isNew ? '<span class="chip chip--new">Nové</span>' : ''}</span>
+                <span class="badge ${statusBadgeClass(c.status)}">${esc(STATUS_LABELS[c.status] || c.status)}</span>
+            </div>
+            <div class="c-card__title">${esc(c.client?.name)} · zakázka ${esc(c.orderNumber)}</div>
+            <div class="c-card__meta">${esc((c.items || []).map(i => `${i.name} (${i.qty} ks)`).join(', '))} · ${fmtKc(itemsTotal(c))}</div>
+            <div class="c-card__meta">${fmtDate(c.createdAt)} · podal(a) ${esc(userName(c.createdBy))} · obchodník ${esc(userName(c.salesSlug))} · ${esc(roles.join(', '))}</div>
+            ${resultHtml(c)}
+            <div class="actions" style="display:flex; gap:8px; margin-top:4px"></div>`;
+        const actions = card.querySelector('.actions');
+        if (c.createdBy === session.slug && c.status === 'needs_info') {
+            const b = document.createElement('button');
+            b.className = 'btn btn--primary btn--sm'; b.textContent = 'Doplnit žádost';
+            b.onclick = () => startResubmit(c);
+            actions.appendChild(b);
+        }
+        if (c.createdBy === session.slug && ['submitted', 'needs_info', 'resubmitted'].includes(c.status)) {
+            const b = document.createElement('button');
+            b.className = 'btn btn--ghost btn--sm'; b.textContent = 'Zrušit žádost';
+            b.onclick = async () => {
+                if (!confirm(`Opravdu zrušit žádost ${c.number}?`)) return;
+                try {
+                    await updateComplaint(c, { status: 'cancelled' }, session.slug, 'cancelled');
+                    showToast('Žádost zrušena');
+                    await loadMine();
+                } catch (err) { showToast('Zrušení se nepovedlo: ' + err.message); }
+            };
+            actions.appendChild(b);
+        }
+        el.appendChild(card);
+    }
+    // Rozhodnutí zobrazené na stránce = viděno.
+    const next = { ...seen };
+    mine.forEach(c => { const d = toDate(c.decision?.at); if (d) next[c.id] = Math.max(next[c.id] || 0, d.getTime()); });
+    localStorage.setItem(SEEN_KEY, JSON.stringify(next));
+}
+
+function resultHtml(c) {
+    if (c.status === 'needs_info') {
+        const ask = [...(c.history || [])].reverse().find(h => h.action === 'needs_info');
+        return `<div class="info-box"><strong>Vráceno k doplnění:</strong> ${esc(ask?.note || '')}</div>`;
+    }
+    if (!['approved', 'rejected'].includes(c.status)) return '';
+    const resp = (c.responsibility || []).map(r =>
+        `${esc(PARTIES[r.party]?.label || r.party)}${r.personSlug ? ' – ' + esc(userName(r.personSlug)) : ''} (${r.sharePct} %)`).join(', ');
+    const myShare = shareForPerson(c, session.slug);
+    const mineLine = myShare
+        ? `<dt>Na vás</dt><dd><strong>${myShare} %</strong> → finanční dopad ${fmtKc(Math.round((c.impactKc || 0) * myShare / 100))}${c.commission?.amountKc ? ', krácení provize ' + fmtKc(Math.round(c.commission.amountKc * myShare / 100)) : ''}</dd>`
+        : '';
+    return `<div class="result-box">
+        <strong>Rozhodnutí: ${esc(STATUS_LABELS[c.status])}</strong> · ${fmtDate(c.decision?.at)} · ${esc(userName(c.decision?.by))}
+        <dl>
+            ${c.decision?.note ? `<dt>Odůvodnění</dt><dd>${esc(c.decision.note)}</dd>` : ''}
+            ${resp ? `<dt>Odpovědnost</dt><dd>${resp}</dd>` : ''}
+            ${c.impactKc != null ? `<dt>Finanční dopad</dt><dd>${fmtKc(c.impactKc)}${c.impactNote ? ' · ' + esc(c.impactNote) : ''}</dd>` : ''}
+            ${c.commission ? `<dt>Dopad na provizi</dt><dd>${esc(COMMISSION_LABELS[c.commission.kind] || '')}${c.commission.amountKc ? ' · ' + fmtKc(c.commission.amountKc) : ''}</dd>` : ''}
+            ${mineLine}
+            ${c.fulfillment?.state ? `<dt>Realizace</dt><dd>${esc(FULFILLMENT_LABELS[c.fulfillment.state])}${c.fulfillment.doneAt ? ' · ' + fmtDate(c.fulfillment.doneAt) : ''}</dd>` : ''}
+        </dl></div>`;
+}
+
+init();
+</script>
+</body>
+</html>

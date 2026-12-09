@@ -108,6 +108,69 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ── MODUL REKLAMACE (docs/reklamace-spec.md) ────────────────────────────
+    // Žádost podá kdokoliv přihlášený. Rozhoduje jen posuzovatel
+    // (config/reklamace.deciders, výchozí Jan Lagron). Vyčíslení dopadu na
+    // provizi je citlivé, proto čte jen posuzovatel, admin/HR a lidé ve
+    // `viewers` (podávající, obchodník na zakázce, viníci). Nikdo nemaže.
+    function complaintDeciders() {
+      return exists(/databases/$(database)/documents/config/reklamace)
+        ? get(/databases/$(database)/documents/config/reklamace).data.get('deciders', ['jan-lagron'])
+        : ['jan-lagron'];
+    }
+    function isComplaintDecider() {
+      return isSignedIn() && mySlug() != null && mySlug() in complaintDeciders();
+    }
+    function complaintRequestKeys() {
+      return ['type', 'salesSlug', 'orderNumber', 'client', 'items', 'reason', 'description',
+              'installed', 'customMade', 'proposal', 'urgent', 'links', 'photos'];
+    }
+    function decisionKeys() {
+      return ['decision', 'responsibility', 'impactKc', 'impactNote', 'commission', 'fulfillment'];
+    }
+
+    match /config/reklamace {
+      allow read: if isSignedIn();
+      allow write: if isHrOrAdmin();
+    }
+    // Pořadové číslo RK-0001… — zvyšuje se jen o 1 (transakce při založení žádosti).
+    match /config/reklamaceCounter {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.next == 2;
+      allow update: if isSignedIn() && request.resource.data.next == resource.data.next + 1;
+    }
+
+    match /complaints/{complaintId} {
+      allow read: if isSignedIn() && (
+        isComplaintDecider() || isHrOrAdmin() || mySlug() in resource.data.viewers
+      );
+
+      allow create: if isSignedIn() && mySlug() != null &&
+        request.resource.data.createdBy == mySlug() &&
+        request.resource.data.status == 'submitted' &&
+        request.resource.data.viewers.hasOnly([mySlug(), request.resource.data.salesSlug]) &&
+        !request.resource.data.keys().hasAny(decisionKeys());
+
+      // Podávající: doplnění vrácené žádosti, nebo zrušení před rozhodnutím.
+      allow update: if isSignedIn() && resource.data.createdBy == mySlug() && (
+        (resource.data.status == 'needs_info' &&
+          request.resource.data.status == 'resubmitted' &&
+          request.resource.data.viewers.hasOnly([mySlug(), request.resource.data.salesSlug]) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            complaintRequestKeys().concat(['status', 'history', 'viewers', 'updatedAt', 'updatedBy']))) ||
+        (resource.data.status in ['submitted', 'needs_info', 'resubmitted'] &&
+          request.resource.data.status == 'cancelled' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            ['status', 'history', 'updatedAt', 'updatedBy']))
+      );
+
+      // Posuzovatel: všechno kromě identity žádosti.
+      allow update: if isComplaintDecider() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdAt', 'number']);
+
+      allow delete: if false;
+    }
+
     // ── MODUL ADAPTACE ──────────────────────────────────────────────────────
 
     // Pomocné funkce

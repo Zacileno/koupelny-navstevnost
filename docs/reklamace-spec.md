@@ -1,6 +1,8 @@
 # Modul Reklamace — specifikace
 
-*Stav: návrh 2026-12-09 · zdroj: šablona `evidence_a_schvalovani_vraceni_zbozi.xlsx` (Excel ověří Martin před spuštěním) a odpovědi Martina 2026-12-09. Body označené ⚠️ jsou výchozí návrh, který zatím nikdo neodsouhlasil. Do té doby platí, jak jsou tu napsané.*
+*Stav: F1 postavená 2026-12-09 (nenasazená) · zdroj: šablona `evidence_a_schvalovani_vraceni_zbozi.xlsx` a odpovědi Martina 2026-12-09. Body označené ⚠️ jsou výchozí návrh, který zatím nikdo neodsouhlasil. Do té doby platí, jak jsou tu napsané.*
+
+**Odsouhlaseno 2026-12-09:** Raynet se zatím neřeší (žádný převod ani integrace). Pravidla provizí nejsou, krácení zadává Lagron ručně. Víc položek v jedné žádosti. Fotky se nahrávají jako u Realizace.
 
 ---
 
@@ -41,7 +43,8 @@ Stejný vzor jako u Dovolené: nahoře formulář, pod ním seznam „Moje žád
 | Je zboží upravené / na míru? | ✔ | Ano / Ne / Není relevantní |
 | Navrhované řešení | | |
 | Zboží už je vrácené / akce je urgentní | | zaškrtávátko pro mimořádnou situaci ze šablony, Lagron ji uvidí zvýrazněně |
-| Fotky a podklady | | ⚠️ **F1: odkazy** (Drive, Raynet, e-mail), nahrávání souborů až ve F2, viz kap. 8 |
+| Fotky | | nahrávání do Storage `reklamace/{id}/…` (JPG, PNG, HEIC převedený v prohlížeči, PDF), stejně jako u Realizace |
+| Odkazy na podklady | | volný text, jeden odkaz na řádek |
 
 „Hodnota v Kč“ je ⚠️ **prodejní cena s DPH**, protože ji obchodník zná ze zakázky. Nákupní cenu doplní při posouzení Lagron, pokud ji potřebuje k vyčíslení.
 
@@ -72,7 +75,7 @@ Každá změna se zapíše do `history[]` (kdo, kdy, co, komentář). Zrušit ž
 
 ## 6. Datový model — kolekce `complaints`
 
-`number` (`RK-2026-0001`, čítač v `config/reklamace.counter` přes transakci) · `type` (`claim`/`return`) · `createdBy`, `createdAt`, `salesSlug` · `orderNumber` · `client{name, phone}` · `items[]{name, code, qty, valueKc}` · `reason`, `description`, `installed`, `customMade`, `proposal`, `urgent`, `links[]` · `status` (`submitted`/`needs_info`/`resubmitted`/`approved`/`rejected`/`cancelled`) · `decision{by, at, note}` · `responsibility[]{party, sharePct, personSlug}` · `impactKc`, `impactNote` · `commission{kind, amountKc}` · `fulfillment{state, doneAt}` · `viewers[]` (slugy podávajícího, obchodníka a viníků, aby se dalo dotazovat přes `array-contains` a rules mohly hlídat čtení) · `history[]` · `updatedAt`, `updatedBy`
+`number` (`RK-0001`, čítač `config/reklamaceCounter.next` přes transakci) · `type` (`claim`/`return`) · `createdBy`, `createdAt`, `salesSlug` · `orderNumber` · `client{name, phone}` · `items[]{name, code, qty, valueKc}` · `reason`, `description`, `installed`, `customMade`, `proposal`, `urgent`, `links[]`, `photos[]{name, url, path}` · `status` (`submitted`/`needs_info`/`resubmitted`/`approved`/`rejected`/`cancelled`) · `decision{by, at, note}` · `responsibility[]{party, sharePct, personSlug}` · `impactKc`, `impactNote` · `commission{kind, amountKc}` · `fulfillment{state, doneAt}` · `viewers[]` (slugy podávajícího, obchodníka a viníků, aby se dalo dotazovat přes `array-contains` a rules mohly hlídat čtení) · `history[]` · `updatedAt`, `updatedBy`
 
 **Firestore rules:**
 - **Založení:** smí kdokoliv přihlášený, `createdBy` se musí rovnat jeho slugu, `status == 'submitted'` a nesmí obsahovat pole rozhodnutí.
@@ -88,15 +91,15 @@ E-maily z platformy dodnes nedochází, takže **F1 je bez e-mailů**. Lagron uv
 
 ## 8. Fázování
 
-- **F1:** formulář, moje žádosti, posouzení, evidence, CSV, souhrn za měsíc. Podklady jako odkazy.
-- **F2:** nahrávání fotek do Storage. **Předtím** je potřeba dořešit Storage rules z Bezpečnostního auditu: v repu žádný `storage.rules` není, pravidla žijí jen v konzoli. Nasazení nového souboru by přepsalo i pravidla pro fotky Realizace, takže je nejdřív potřeba stáhnout současná pravidla z konzole.
-- **F3:** ⚠️ výpočet krácení provizí podle pravidel (až budou sepsaná) a napojení na číslo zakázky.
+- **F1 (hotovo 2026-12-09):** `public/reklamace/reklamace.html` (formulář + moje žádosti), `posouzeni.html` (fronta, evidence s filtry a CSV, souhrn za měsíc po viníkovi a odpovědnosti), `reklamace-common.js` (číselníky + service vrstva, demo mód `?demo=1` nad localStorage), `reklamace.css`, pravidla v `firestore.rules`. Fotky jdou do Storage pod stávající `storage.rules` (čtení i zápis každý přihlášený), takže soubory nejsou chráněné přísněji než fotky Realizace. Cesta obsahuje náhodné ID žádosti.
+- **F2:** užší Storage pravidla pro `reklamace/` (dnes je zastřešuje `{allPaths=**}`), notifikace, odkaz z rozcestníku.
+- **F3:** ⚠️ výpočet krácení provizí podle pravidel (až budou sepsaná) a případné napojení na číslo zakázky.
 
 ## 9. Otevřené otázky
 
 1. Rozlišovat **Reklamace klienta** a **Vrácení zboží**, nebo stačí jeden typ? (Návrh: rozlišovat.)
 2. Je hodnota zboží prodejní cena s DPH? Má Lagron doplňovat i nákupní cenu?
-3. Pravidla pro krácení provizí: existují sepsaná? (F1 = ručně zadaná částka.)
+3. ~~Pravidla provizí~~ — neexistují, Lagron zadává ručně (Martin 2026-12-09).
 4. Smí admini (Matouš, Martin) číst všechny žádosti a vyčíslení?
 5. Sedí stavy realizace (Čeká na vrácení → Odesláno dodavateli → Dobropis přijat → Dokončeno)?
-6. Co s rozpracovanými reklamacemi v Raynetu: převádět je, nebo je dojet v Raynetu a nové zakládat už jen tady?
+6. ~~Raynet~~ — zatím se neřeší (Martin 2026-12-09).

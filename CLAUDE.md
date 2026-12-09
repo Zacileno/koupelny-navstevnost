@@ -3,7 +3,7 @@
 ## O projektu
 Interní platforma pro Koupelny Syrový. Cílem do 2027/28 je kompletní vlastní systém pokrývající vztah se zákazníkem — od návštěvy showroomu po dokončenou realizaci.
 
-**Filosofie:** Naše kompetence jsou ve vztahu se zákazníkem, ne v účetnictví. Pohoda (ERP/účetnictví) a Raynet (CRM, obchodní případy, reklamace) zůstávají outsourcovány. Platforma je nadstavba, která doplňuje to, co tyto systémy neumí.
+**Filosofie:** Naše kompetence jsou ve vztahu se zákazníkem, ne v účetnictví. Pohoda (ERP/účetnictví) a Raynet (CRM, obchodní případy) zůstávají outsourcovány. Reklamace se od 2026-12 převádějí z Raynetu na platformu (modul Reklamace). Platforma je nadstavba, která doplňuje to, co tyto systémy neumí.
 
 ---
 
@@ -199,6 +199,11 @@ Platforma se má přizpůsobit nové obchodní strategii (detail mimo repo: `STR
 - **Emulátor:** `config/raynet {mock: true}` (založí `seed-rezervace.js --demo`) zapne mock Raynetu nad kolekcí `_raynet_mock` — jen při `FUNCTIONS_EMULATOR`, v produkci se nikdy nezapne. Firestore emulátor potřebuje Javu.
 - **Stav:** F0 průzkum ✅ · F1 jádro ✅ **nasazeno na produkci 2026-11-05** (PR Zacileno/koupelny-navstevnost#2, merge do `main`). Firestore rules nasazené ručně, seed služeb + `config/rezervace` proveden (Martin, `scripts/with-firebase-adc.sh`). **Ověřeno na produkci** (Martin jako dočasný testovací designér, po testu vráceno): veřejná rezervace studia přes `/rezervovat/` (výběr designéra, UTM uložené), obsazený termín i překrývající se sloty zmizí, druhý pokus na stejný čas → 409, CORS cizí doména odmítnuta, předstih 48 h u návrhu doma, Brno bez designérů prázdné, přesun s historií, ruční rezervace návrhu doma po telefonu → potvrzení → zrušení, kalendář studia + alert pokrytí (vč. svátku), Aktivita za měsíc, naplánovaná funkce běží (bez Raynetu `skipped: not_configured`), trigger bez chyb. Testovací rezervace (`TEST – Claude…`, fiktivní čísla +420 100 000 003/005) zůstaly v `res_bookings` jako zrušené — mazání rezervací rules nedovolují. **Raynet zatím nenapojen** (chybí `config/raynet` → `set-raynet-config.js`). **Zbývá před pilotem:** v Nastavení vyplnit skutečné otevírací doby a adresy studií, zapnout pilotní designéry, „Spravuje všechny rezervace“ pro Terku/vedení, napojit Raynet a ověřit na živé instanci hledání klienta podle telefonu. F2 (notifikace) a F3 (napojení na Leady/Návštěvnost, reporting obratu) otevřené.
 
+### 10. Reklamace (převod z Raynetu) — ve specifikaci
+- **Účel:** Evidence reklamací a vrácení zboží: kdokoliv přihlášený podá žádost, provozní ředitel **Jan Lagron** (`jan-lagron`, jediný posuzovatel, `config/reklamace.deciders`) rozhodne, určí odpovědnost a viníka a vyčíslí finanční dopad a dopad na provizi. Výsledek vidí podávající a viník. Podklad: Excel šablona `evidence_a_schvalovani_vraceni_zbozi.xlsx`.
+- **Spec:** `docs/reklamace-spec.md`, rozhodnutí v `docs/architektura.md` (2026-12-09). Plánované stránky `public/reklamace/reklamace.html` (formulář + moje žádosti) a `posouzeni.html` (fronta, evidence, CSV, souhrn za měsíc), kolekce `complaints`.
+- **Stav:** spec 2026-12-09, body ⚠️ čekají na odsouhlasení. Nic nenasazeno.
+
 ---
 
 ## Otevřené technické dluhy
@@ -276,7 +281,7 @@ Service account `github-deployer` smí nasazovat hosting a functions (`firebaseh
 | Systém | Účel | Integrace |
 |--------|------|-----------|
 | **Pohoda** | Účetnictví, ERP, prodeje, reporting středisek | Záměrně outsourcováno, bez přímé integrace |
-| **Raynet** | CRM, obchodní případy, reklamace | Záměrně outsourcováno, bez přímé integrace |
+| **Raynet** | CRM, obchodní případy (reklamace se od 2026-12 převádějí na platformu) | Záměrně outsourcováno, bez přímé integrace (výjimka: modul Rezervace) |
 
 > Rozhodnutí o napojení (API, export/import) musí být vědomé a odůvodněné. Výchozí stav = bez integrace.
 
@@ -426,7 +431,7 @@ Zjištěno 2026-09-11 při zakládání `pristupy@zacileno.eu` (viz technické d
 - [ ] Adaptace: plovoucí termíny (Cloud Functions)
 - [ ] Adaptace: admin console (zahájení adaptace, správa šablon)
 - [ ] Adaptace: HR dashboard
-- [ ] Modul: Reklamace (doplněk k Raynetu)
+- [ ] Modul: Reklamace — **převod reklamací z Raynetu na platformu** (rozhodnuto 2026-12-09, spec `docs/reklamace-spec.md`; F1 formulář + posouzení Jan Lagron, F2 fotky po Storage rules, F3 pravidla provizí)
 - [ ] Modul: Zakázky — přehled a stavy
 - [x] Modul: Dovolená — evidence, zástupy, CEO přehled, schvalování kolizí manažerem (kompletní, nasazeno a ověřeno na produkci)
 - [x] Sdílený platformový login (nasazeno, celý tým má účet; dočasné sdílené heslo místo e-mailu, viz technický dluh; Adaptace zatím na svém vlastním loginu — sjednocení je pozdější úklid)

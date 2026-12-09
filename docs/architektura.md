@@ -215,3 +215,16 @@ Kolekce `vacations`:
 - **Dostupnost designér nezruší** — vynucuje Firestore rules (jen admin; oprava překlepu do 30 min, `createdAt` musí být čas serveru, ať se okno nedá obejít).
 - **Práva k rezervacím** jsou v Cloud Function (`assertCanManage`): vlastní rezervace designér, všechny admin/HR a `reservations.manageAll`. Nová role se nezaváděla — příznak na `users/{slug}.reservations`, stejně úzce jako zbytek modulu.
 - **Pokrytí studia** počítá funkce (`pokryti`, `functions/rezervace/smeny.js`), ne klient — business logika ve functions; e-mailový alert přijde se sdílenou notifikační službou (F2).
+
+## 2026-12-09 — Modul Reklamace: reklamace odcházejí z Raynetu
+
+**Kontext:** Provozní ředitel (Jan Lagron) potřebuje jednotnou evidenci reklamací a vrácení zboží s rozhodnutím, určenou odpovědností a vyčíslením dopadu na viníka (finanční dopad, krácení provize). Podklad: šablona `evidence_a_schvalovani_vraceni_zbozi.xlsx`. Detail: `docs/reklamace-spec.md`.
+
+**Rozhodnutí (Martin 2026-12-09):**
+- **Reklamace se převádějí z Raynetu na platformu.** Mění se tím filosofie z CLAUDE.md („Raynet: CRM, obchodní případy, reklamace“): Raynet dál vede CRM a obchodní případy, reklamace už ne. První verze je záměrně jednoduchá, jen formulář a posouzení. Bez jakékoliv integrace s Raynetem.
+- Žádost smí podat kdokoliv přihlášený. Rozhoduje a mění všechno (včetně stavu realizace vratky) **jen Jan Lagron** (`config/reklamace.deciders`, aby šel přidat zástupce bez úpravy kódu).
+
+**Technická rozhodnutí F1:**
+- Zápis přímo přes Firestore rules (vzor Dovolená a Leady), ne přes Cloud Function. Logika jsou jen přechody stavů a nová `onCall` funkce by znamenala ruční nastavení Cloud Run Invokeru.
+- Čtení řídí pole `viewers[]` (podávající, obchodník a viníci), protože vyčíslení dopadu na provizi je citlivé.
+- Fotky ve F1 jen jako odkazy. Nahrávání do Storage až po dořešení Storage rules z Bezpečnostního auditu.

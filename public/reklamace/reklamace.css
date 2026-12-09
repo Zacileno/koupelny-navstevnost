@@ -6,29 +6,7 @@
 
 .req { color: var(--gold); }
 
-.seg { display: flex; gap: 8px; flex-wrap: wrap; }
-.seg label {
-    flex: 1; min-width: 120px; text-align: center; cursor: pointer;
-    padding: 10px 12px; border: 1px solid var(--border2); border-radius: var(--radius-sm);
-    font-size: 13px; color: var(--text-dim); transition: all .15s;
-}
-.seg input { display: none; }
-.seg input:checked + span { color: var(--text); }
-.seg label:has(input:checked) { border-color: var(--blue); background: var(--blue-dim); color: var(--text); }
 
-/* Položky zboží */
-.items { display: flex; flex-direction: column; gap: 8px; }
-.item-row {
-    display: grid; grid-template-columns: 2.2fr 1fr .6fr 1fr 32px; gap: 8px; align-items: center;
-    background: var(--surface3); border-radius: var(--radius-sm); padding: 8px;
-}
-.item-row input { margin: 0; }
-.item-row .rm { background: none; border: none; color: var(--danger); font-size: 18px; cursor: pointer; }
-@media (max-width: 640px) {
-    .item-row { grid-template-columns: 1fr 1fr; }
-    .item-row .item-name { grid-column: 1 / -1; }
-}
-.items-total { font-size: 13px; color: var(--text-dim); text-align: right; margin-top: 6px; }
 
 /* Fotky */
 .upload-area {
@@ -112,6 +90,87 @@
 .toolbar select, .toolbar input { width: auto; }
 .item-row input:focus, .toolbar select:focus, .toolbar input:focus, .resp-row select:focus, .resp-row input:focus { outline: none; border-color: var(--blue); }
 input[type="date"], input[type="month"] { color-scheme: dark; }
-.form-group .seg label { text-transform: none; letter-spacing: 0; font-weight: 500; margin: 0; display: block; }
 .form-group .check { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text); cursor: pointer; }
 .form-group .check input { width: auto; }
+
+/* ── Rozvržení formuláře (UX úprava 2026-12-09) ── */
+.rk-wrap { max-width: 760px; margin: 0 auto; }
+.rk-section { margin-bottom: 12px; }
+.card.rk-section + .card.rk-section { margin-top: 0; }
+.rk-section__title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; margin-bottom: 16px; }
+.rk-section__title > span:first-child { width: 24px; height: 24px; border-radius: 50%; background: var(--blue-dim); color: var(--blue);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+.rk-hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; line-height: 1.5; }
+.rk-section__title + .rk-hint { margin: -10px 0 12px; }
+
+/* Typ žádosti — dvě karty s popisem */
+.type-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.type-card { position: relative; display: flex !important; flex-direction: column; gap: 4px; cursor: pointer; margin: 0 !important;
+    padding: 14px 16px 14px 42px; border: 1px solid var(--border2); border-radius: var(--radius-sm);
+    text-transform: none !important; letter-spacing: 0 !important; transition: border-color .15s, background .15s; }
+.type-card input { position: absolute; left: 16px; top: 17px; width: 16px !important; height: 16px; accent-color: var(--blue); margin: 0; padding: 0 !important; }
+.type-card strong { font-size: 14px; color: var(--text); font-weight: 600; }
+.type-card small { font-size: 12px; color: var(--text-dim); font-weight: 400; line-height: 1.4; }
+.type-card:hover { border-color: var(--blue); }
+.type-card.is-checked { border-color: var(--blue); background: var(--blue-dim); }
+@media (max-width: 560px) { .type-cards { grid-template-columns: 1fr; } }
+
+/* Položky zboží — karta na položku, popisky nad poli */
+.items { display: flex; flex-direction: column; gap: 10px; }
+.item-row { position: relative; display: grid; grid-template-columns: 1fr 110px 80px 120px; gap: 10px; align-items: end;
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 40px 12px 12px; }
+.item-row[data-n]:not([data-n=""])::before { content: attr(data-n); position: absolute; left: -2px; top: -9px; font-size: 11px;
+    background: var(--surface); color: var(--text-dim); padding: 0 6px; border-radius: 4px; }
+.item-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.item-field span { font-size: 11px; color: var(--text-dim); font-weight: 600; letter-spacing: .03em; }
+.item-row input { background: var(--surface); }
+.item-row .rm { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 6px;
+    background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+.item-row .rm:hover { color: var(--danger); background: var(--danger-dim); }
+@media (max-width: 640px) {
+    .item-row { grid-template-columns: 1fr 1fr 1fr; }
+    .item-row .item-name { grid-column: 1 / -1; }
+}
+.items-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
+.items-total { font-size: 14px; font-weight: 600; color: var(--text); }
+
+/* Ano / Ne / Není relevantní — kompaktní volby v řádku */
+.rk-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--border); }
+.rk-row__label { font-size: 13px; color: var(--text); }
+.pills { display: inline-flex; border: 1px solid var(--border2); border-radius: 999px; padding: 3px; gap: 2px; }
+.pill { cursor: pointer; padding: 6px 14px; border-radius: 999px; font-size: 13px; color: var(--text-dim); white-space: nowrap; transition: all .15s; }
+.pill input { display: none; }
+.pill:hover { color: var(--text); }
+.pill.is-checked { background: var(--blue); color: #fff; }
+.pills.field-error { border-color: var(--danger); }
+.type-cards.field-error .type-card { border-color: var(--danger); }
+.items.field-error .item-row { border-color: var(--danger); }
+
+/* Podklady */
+.upload-area strong { color: var(--text); font-weight: 600; }
+.upload-area small { color: var(--muted); }
+
+/* Odeslání */
+.urgent-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 13px; color: var(--text); line-height: 1.5; margin-bottom: 8px; }
+.urgent-check input { margin-top: 4px; accent-color: var(--warning); width: 16px; height: 16px; flex-shrink: 0; }
+.urgent-check small { display: block; color: var(--muted); font-size: 12px; }
+.rk-submit .btn--login { margin-top: 12px; }
+.tabs .count { background: var(--gold); }
+
+@media (max-width: 480px) {
+    .rk-row { flex-direction: column; align-items: flex-start; }
+    .topbar__title { display: none; }
+}
+.toolbar .form-hint, .form-group .form-hint { margin: 6px 0 0; }
+.toolbar .form-hint { margin: 0; }
+@media (max-width: 480px) {
+    .topbar__user-name { display: none; }
+    .topbar__user { gap: 6px; }
+    .topbar__user .btn--sm { padding: 6px 10px; }
+    .modal { padding: 14px; }
+    .kv { grid-template-columns: 100px 1fr; }
+    .resp-row { grid-template-columns: 1fr 1fr 64px 28px; }
+}
+.detail-grid > * { min-width: 0; }
+.detail-section .table { display: block; overflow-x: auto; }

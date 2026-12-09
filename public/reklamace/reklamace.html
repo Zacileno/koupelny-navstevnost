@@ -19,113 +19,113 @@
     </div>
 </div>
 
-<div class="page-wrap page-wrap--narrow">
-    <div class="section-header">
-        <h1 id="formTitle">Nová žádost</h1>
+<div class="page-wrap rk-wrap">
+    <div class="tabs" id="pageTabs">
+        <button type="button" data-tab="form" class="active" id="formTab">Nová žádost</button>
+        <button type="button" data-tab="mine">Moje žádosti<span class="count" id="mineCount" style="display:none"></span></button>
     </div>
 
-    <div id="resubmitInfo" class="info-box" style="display:none; margin-bottom:12px"></div>
+    <section data-panel="form">
+        <div id="resubmitInfo" class="info-box" style="display:none; margin-bottom:12px"></div>
 
-    <div class="card">
         <form id="form" novalidate>
-            <div class="form-group">
-                <label>Typ <span class="req">*</span></label>
-                <div class="seg" id="typeSeg">
-                    <label><input type="radio" name="type" value="claim"><span>Reklamace klienta</span></label>
-                    <label><input type="radio" name="type" value="return"><span>Vrácení zboží</span></label>
+            <div class="card rk-section">
+                <h2 class="rk-section__title"><span>1</span> O co jde</h2>
+                <div class="form-group">
+                    <div class="type-cards" id="typeSeg">
+                        <label class="type-card"><input type="radio" name="type" value="claim">
+                            <strong>Reklamace klienta</strong><small>Vada, poškození, nespokojenost klienta</small></label>
+                        <label class="type-card"><input type="radio" name="type" value="return">
+                            <strong>Vrácení zboží</strong><small>Špatně objednané nebo zaměřené, změna zakázky</small></label>
+                    </div>
                 </div>
-                <div class="form-hint">Reklamace klienta = vada, poškození, nespokojenost. Vrácení zboží = špatně objednané, zaměřené, změna.</div>
+                <div class="form-row--2">
+                    <div class="form-group">
+                        <label for="orderNumber">Číslo zakázky <span class="req">*</span></label>
+                        <input id="orderNumber" type="text" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label for="salesSlug">Obchodník na zakázce <span class="req">*</span></label>
+                        <select id="salesSlug"><option value="">Vyberte…</option></select>
+                    </div>
+                </div>
+                <div class="form-row--2">
+                    <div class="form-group">
+                        <label for="clientName">Klient <span class="req">*</span></label>
+                        <input id="clientName" type="text" autocomplete="off" placeholder="Jméno nebo firma">
+                    </div>
+                    <div class="form-group">
+                        <label for="clientPhone">Telefon klienta</label>
+                        <input id="clientPhone" type="tel" autocomplete="off">
+                    </div>
+                </div>
             </div>
 
-            <div class="form-row--2">
-                <div class="form-group">
-                    <label for="salesSlug">Obchodník na zakázce <span class="req">*</span></label>
-                    <select id="salesSlug"><option value="">Vyberte…</option></select>
-                </div>
-                <div class="form-group">
-                    <label for="orderNumber">Číslo zakázky <span class="req">*</span></label>
-                    <input id="orderNumber" type="text" autocomplete="off">
-                </div>
-            </div>
-
-            <div class="form-row--2">
-                <div class="form-group">
-                    <label for="clientName">Klient <span class="req">*</span></label>
-                    <input id="clientName" type="text" autocomplete="off">
-                </div>
-                <div class="form-group">
-                    <label for="clientPhone">Telefon klienta</label>
-                    <input id="clientPhone" type="tel" autocomplete="off">
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label>Zboží <span class="req">*</span></label>
+            <div class="card rk-section">
+                <h2 class="rk-section__title"><span>2</span> Zboží <span class="req">*</span></h2>
+                <p class="rk-hint">Hodnota = prodejní cena s DPH za všechny kusy dané položky.</p>
                 <div class="items" id="items"></div>
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px">
-                    <button type="button" class="btn btn--ghost btn--sm" id="addItem">+ Přidat položku</button>
+                <div class="items-foot">
+                    <button type="button" class="btn btn--ghost btn--sm" id="addItem">+ Přidat další položku</button>
                     <div class="items-total" id="itemsTotal"></div>
                 </div>
-                <div class="form-hint">Hodnota = prodejní cena s DPH za všechny kusy položky.</div>
+                <div class="rk-row">
+                    <span class="rk-row__label">Bylo zboží instalováno? <span class="req">*</span></span>
+                    <div class="pills" data-name="installed"></div>
+                </div>
+                <div class="rk-row">
+                    <span class="rk-row__label">Je zboží upravené / na míru? <span class="req">*</span></span>
+                    <div class="pills" data-name="customMade"></div>
+                </div>
             </div>
 
-            <div class="form-group">
-                <label for="reason">Důvod podle vás <span class="req">*</span></label>
-                <select id="reason"><option value="">Vyberte…</option></select>
-                <div class="form-hint">Skutečnou odpovědnost určí až provozní ředitel.</div>
-            </div>
-
-            <div class="form-group">
-                <label for="description">Popis situace <span class="req">*</span></label>
-                <textarea id="description" rows="4" placeholder="Co se stalo, kdy, jak to klient řeší…"></textarea>
-            </div>
-
-            <div class="form-row--2">
+            <div class="card rk-section">
+                <h2 class="rk-section__title"><span>3</span> Co se stalo</h2>
                 <div class="form-group">
-                    <label>Bylo zboží instalováno? <span class="req">*</span></label>
-                    <div class="seg" data-name="installed"></div>
+                    <label for="reason">Důvod podle vás <span class="req">*</span></label>
+                    <select id="reason"><option value="">Vyberte…</option></select>
+                    <p class="rk-hint">Skutečnou odpovědnost určí až provozní ředitel.</p>
                 </div>
                 <div class="form-group">
-                    <label>Je zboží upravené / na míru? <span class="req">*</span></label>
-                    <div class="seg" data-name="customMade"></div>
+                    <label for="description">Popis situace <span class="req">*</span></label>
+                    <textarea id="description" rows="4" placeholder="Co se stalo, kdy, jak to klient řeší…"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="proposal">Navrhované řešení</label>
+                    <textarea id="proposal" rows="2" placeholder="Např. vrátit a objednat menší rozměr"></textarea>
                 </div>
             </div>
 
-            <div class="form-group">
-                <label for="proposal">Navrhované řešení</label>
-                <textarea id="proposal" rows="2"></textarea>
-            </div>
-
-            <div class="form-group">
-                <label>Fotodokumentace</label>
-                <div class="upload-area">
-                    <input type="file" id="photoInput" accept="image/*,.heic,.heif,application/pdf" multiple>
-                    📷 Klikněte nebo přetáhněte fotky (JPG, PNG, HEIC, PDF)
+            <div class="card rk-section">
+                <h2 class="rk-section__title"><span>4</span> Podklady</h2>
+                <div class="form-group">
+                    <div class="upload-area">
+                        <input type="file" id="photoInput" accept="image/*,.heic,.heif,application/pdf" multiple>
+                        <strong>📷 Přidat fotky nebo PDF</strong><br><small>Klikněte nebo přetáhněte · JPG, PNG, HEIC, PDF</small>
+                    </div>
+                    <div class="photo-preview" id="photoPreview"></div>
                 </div>
-                <div class="photo-preview" id="photoPreview"></div>
+                <div class="form-group" style="margin-bottom:0">
+                    <label for="links">Odkazy na další podklady</label>
+                    <textarea id="links" rows="2" placeholder="Jeden odkaz na řádek (Drive, e-mail, objednávka…)"></textarea>
+                </div>
             </div>
 
-            <div class="form-group">
-                <label for="links">Odkazy na další podklady</label>
-                <textarea id="links" rows="2" placeholder="Jeden odkaz na řádek (Drive, e-mail, objednávka…)"></textarea>
+            <div class="card rk-section rk-submit">
+                <label class="urgent-check"><input type="checkbox" id="urgent">
+                    <span><strong>Mimořádná situace</strong> — zboží už je vrácené, nebo to nesnese odklad
+                    <small>Jinak se zboží bez schválení nevrací a objednávka se nestornuje.</small></span></label>
+                <div class="form-error" id="formError" style="display:none"></div>
+                <button type="submit" class="btn btn--primary btn--login" id="submitBtn">Odeslat žádost</button>
+                <button type="button" class="btn btn--ghost" id="cancelEdit" style="display:none; width:100%; margin-top:8px; justify-content:center">Zrušit úpravy</button>
             </div>
-
-            <div class="form-group">
-                <label class="check"><input type="checkbox" id="urgent"> Zboží už je vrácené nebo je to urgentní (mimořádná situace)</label>
-                <div class="form-hint">Bez schválení se zboží nevrací ani nestornuje objednávka, pokud nejde o mimořádnou situaci.</div>
-            </div>
-
-            <div class="form-error" id="formError" style="display:none"></div>
-            <button type="submit" class="btn btn--primary btn--login" id="submitBtn">Odeslat žádost</button>
-            <button type="button" class="btn btn--ghost" id="cancelEdit" style="display:none; width:100%; margin-top:8px">Zrušit úpravy</button>
         </form>
-    </div>
+    </section>
 
-    <div class="section-header mt-20">
-        <h2>Moje žádosti</h2>
-    </div>
-    <div class="form-hint" style="margin:-8px 0 12px">Žádosti, které jste podali, kde jste obchodník na zakázce, nebo kde vám byla přiřazena odpovědnost.</div>
-    <div id="myList"><div class="loader"><div class="spinner"></div>Načítám…</div></div>
+    <section data-panel="mine" style="display:none">
+        <p class="rk-hint" style="margin-bottom:12px">Žádosti, které jste podali, kde jste obchodník na zakázce, nebo kde vám byla přiřazena odpovědnost.</p>
+        <div id="myList"><div class="loader"><div class="spinner"></div>Načítám…</div></div>
+    </section>
 </div>
 
 <script type="module">
@@ -163,9 +163,12 @@ async function init() {
         if (DEMO) $('deciderLink').href = 'posouzeni.html?demo=1';
     }
 
+    document.querySelectorAll('#pageTabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
     buildForm();
     resetForm();
     await loadMine();
+    // Kdo má něco k vyřízení nebo nové rozhodnutí, začíná na svých žádostech.
+    if (attentionCount() > 0) showTab('mine');
 }
 
 // === FORMULÁŘ ===
@@ -177,11 +180,15 @@ function buildForm() {
     $('salesSlug').insertAdjacentHTML('beforeend',
         sales.map(([s, u]) => `<option value="${esc(s)}">${esc(u.name)}${u.department === 'sales' ? '' : ' (' + esc(u.position || u.department || '') + ')'}</option>`).join(''));
     $('reason').insertAdjacentHTML('beforeend', REASONS.map(r => `<option>${esc(r)}</option>`).join(''));
-    document.querySelectorAll('.seg[data-name]').forEach(el => {
+    document.querySelectorAll('.pills[data-name]').forEach(el => {
         el.innerHTML = Object.entries(YES_NO_NA).map(([v, l]) =>
-            `<label><input type="radio" name="${el.dataset.name}" value="${v}"><span>${l}</span></label>`).join('');
+            `<label class="pill"><input type="radio" name="${el.dataset.name}" value="${v}">${l}</label>`).join('');
     });
 
+    // Zvýraznění vybrané volby (třída místo :has(), které se v části prohlížečů po kliknutí nepřepočítá)
+    // a zrušení červeného orámování, jakmile člověk pole opraví.
+    $('form').addEventListener('change', e => { if (e.target.type === 'radio') syncChecked(); clearError(e.target); });
+    $('form').addEventListener('input', e => clearError(e.target));
     $('addItem').addEventListener('click', () => addItemRow());
     $('items').addEventListener('input', updateTotal);
     $('photoInput').addEventListener('change', onPhotos);
@@ -193,21 +200,30 @@ function addItemRow(it = {}) {
     const row = document.createElement('div');
     row.className = 'item-row';
     row.innerHTML = `
-        <input class="item-name" placeholder="Název zboží *" value="${esc(it.name)}">
-        <input class="item-code" placeholder="Kód zboží" value="${esc(it.code)}">
-        <input class="item-qty" type="number" min="0" step="any" placeholder="Ks *" value="${esc(it.qty ?? '')}">
-        <input class="item-value" type="number" min="0" step="1" placeholder="Hodnota Kč" value="${esc(it.valueKc ?? '')}">
-        <button type="button" class="rm" title="Odebrat">×</button>`;
+        <div class="item-field item-name"><span>Název zboží *</span><input class="item-name-in" value="${esc(it.name)}" placeholder="např. Vana Kaldewei Puro 170×75"></div>
+        <div class="item-field"><span>Kód</span><input class="item-code" value="${esc(it.code)}"></div>
+        <div class="item-field"><span>Ks *</span><input class="item-qty" type="number" min="0" step="any" inputmode="decimal" value="${esc(it.qty ?? '')}"></div>
+        <div class="item-field"><span>Hodnota Kč</span><input class="item-value" type="number" min="0" step="1" inputmode="numeric" value="${esc(it.valueKc ?? '')}"></div>
+        <button type="button" class="rm" title="Odebrat položku">×</button>`;
     row.querySelector('.rm').addEventListener('click', () => {
-        if ($('items').children.length > 1) { row.remove(); updateTotal(); }
+        if ($('items').children.length > 1) { row.remove(); renumberItems(); updateTotal(); }
     });
     $('items').appendChild(row);
+    renumberItems();
     updateTotal();
+}
+
+function renumberItems() {
+    const rows = [...$('items').children];
+    rows.forEach((r, i) => {
+        r.dataset.n = rows.length > 1 ? `${i + 1}.` : '';
+        r.querySelector('.rm').style.visibility = rows.length > 1 ? '' : 'hidden';
+    });
 }
 
 function readItems() {
     return [...$('items').children].map(r => ({
-        name: r.querySelector('.item-name').value.trim(),
+        name: r.querySelector('.item-name-in').value.trim(),
         code: r.querySelector('.item-code').value.trim(),
         qty: r.querySelector('.item-qty').value === '' ? null : Number(r.querySelector('.item-qty').value),
         valueKc: r.querySelector('.item-value').value === '' ? null : Number(r.querySelector('.item-value').value),
@@ -244,6 +260,15 @@ function renderPhotos() {
 
 function setRadio(name, v) {
     document.querySelectorAll(`input[name="${name}"]`).forEach(i => { i.checked = i.value === v; });
+    syncChecked();
+}
+function syncChecked() {
+    document.querySelectorAll('#form input[type="radio"]').forEach(i => i.closest('label')?.classList.toggle('is-checked', i.checked));
+}
+function clearError(el) {
+    const box = el.closest('.field-error') || (el.classList?.contains('field-error') ? el : null);
+    if (box) box.classList.remove('field-error');
+    if (!document.querySelector('#form .field-error')) $('formError').style.display = 'none';
 }
 function getRadio(name) {
     return document.querySelector(`input[name="${name}"]:checked`)?.value ?? '';
@@ -253,11 +278,12 @@ function resetForm() {
     editing = null;
     newPhotos = []; keptPhotos = [];
     $('form').reset();
+    syncChecked();
     $('items').innerHTML = '';
     addItemRow();
     const me = users[session.slug];
     if (me && me.department === 'sales') $('salesSlug').value = session.slug;
-    $('formTitle').textContent = 'Nová žádost';
+    $('formTab').textContent = 'Nová žádost';
     $('submitBtn').textContent = 'Odeslat žádost';
     $('cancelEdit').style.display = 'none';
     $('resubmitInfo').style.display = 'none';
@@ -290,7 +316,8 @@ function startResubmit(c) {
     editing = c;
     fillForm(c);
     const ask = [...(c.history || [])].reverse().find(h => h.action === 'needs_info');
-    $('formTitle').textContent = `Doplnění ${c.number}`;
+    $('formTab').textContent = `Doplnění ${c.number}`;
+    showTab('form');
     $('submitBtn').textContent = 'Odeslat doplněnou žádost';
     $('cancelEdit').style.display = '';
     $('resubmitInfo').style.display = '';
@@ -307,8 +334,8 @@ function validate() {
     mark($('clientName'), !$('clientName').value.trim());
     mark($('reason'), !$('reason').value);
     mark($('description'), !$('description').value.trim());
-    mark(document.querySelector('.seg[data-name="installed"]'), !getRadio('installed'));
-    mark(document.querySelector('.seg[data-name="customMade"]'), !getRadio('customMade'));
+    mark(document.querySelector('.pills[data-name="installed"]'), !getRadio('installed'));
+    mark(document.querySelector('.pills[data-name="customMade"]'), !getRadio('customMade'));
     const items = readItems();
     const badItems = !items.length || items.some(it => !it.name || !(it.qty > 0));
     mark($('items'), badItems);
@@ -362,6 +389,8 @@ async function onSubmit(e) {
         }
         resetForm();
         await loadMine();
+        showTab('mine');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
         console.error(err);
         $('formError').textContent = 'Uložení se nepovedlo: ' + (err.message || err);
@@ -371,6 +400,22 @@ async function onSubmit(e) {
         btn.textContent = editing ? 'Odeslat doplněnou žádost' : 'Odeslat žádost';
     }
 }
+
+// === ZÁLOŽKY ===
+
+function showTab(tab) {
+    document.querySelectorAll('#pageTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('[data-panel]').forEach(p => { p.style.display = p.dataset.panel === tab ? '' : 'none'; });
+    if (tab === 'mine' && mine.length) markSeen();
+}
+
+function isNewForMe(c, seen = seenMap()) {
+    const decidedAt = toDate(c.decision?.at);
+    return (decidedAt && (!seen[c.id] || seen[c.id] < decidedAt.getTime())) ||
+        (c.status === 'needs_info' && c.createdBy === session.slug);
+}
+
+function attentionCount() { const seen = seenMap(); return mine.filter(c => isNewForMe(c, seen)).length; }
 
 // === MOJE ŽÁDOSTI ===
 
@@ -391,12 +436,14 @@ async function loadMine() {
 
 function renderMine() {
     const el = $('myList');
+    const n = attentionCount();
+    $('mineCount').textContent = n;
+    $('mineCount').style.display = n ? '' : 'none';
     if (!mine.length) { el.innerHTML = '<div class="empty-state">Zatím žádné žádosti.</div>'; return; }
     const seen = seenMap();
     el.innerHTML = '';
     for (const c of mine) {
-        const decidedAt = toDate(c.decision?.at);
-        const isNew = (decidedAt && (!seen[c.id] || seen[c.id] < decidedAt.getTime())) || c.status === 'needs_info';
+        const isNew = isNewForMe(c, seen);
         const roles = [];
         if (c.createdBy === session.slug) roles.push('Podal(a) jsem');
         if (c.salesSlug === session.slug) roles.push('Obchodník na zakázce');
@@ -439,8 +486,12 @@ function renderMine() {
         }
         el.appendChild(card);
     }
-    // Rozhodnutí zobrazené na stránce = viděno.
-    const next = { ...seen };
+    if ($('pageTabs').querySelector('.active')?.dataset.tab === 'mine') markSeen();
+}
+
+// Rozhodnutí zobrazené v záložce Moje žádosti = viděno (štítek „Nové“ zmizí při příští návštěvě).
+function markSeen() {
+    const next = { ...seenMap() };
     mine.forEach(c => { const d = toDate(c.decision?.at); if (d) next[c.id] = Math.max(next[c.id] || 0, d.getTime()); });
     localStorage.setItem(SEEN_KEY, JSON.stringify(next));
 }

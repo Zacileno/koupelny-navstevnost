@@ -2,11 +2,13 @@
 
 *Stav 2026-12-16 · připravil Martin (s Claude Code) · účel: vložit do GPT spolu s popisem Matoušova CRM a nechat vyhodnotit, kde se systémy překrývají a jak mezi nimi nastavit API.*
 
+> **Výchozí předpoklad: Raynet zaniká a Matoušovo CRM ho nahradí** (klienti, obchodní případy, kalendáře obchodníků, 2. a další schůzky). Všude, kde dokument popisuje Raynet, jde o **dnešní stav a vzor**, podle kterého se napojí CRM. Nejde o cílový stav.
+
 ---
 
 ## 0. Zadání pro GPT (zkopírovat jako první zprávu)
 
-> Níže je technický popis rezervačního systému, který běží na interní platformě Koupelny Syrový (Firebase). Já (Matouš) mám vlastní CRM a chci v něm řídit kalendáře obchodníků/designérů. Přiložím i popis svého CRM (datový model, co umí, jaké má API).
+> Níže je technický popis rezervačního systému, který běží na interní platformě Koupelny Syrový (Firebase). Já (Matouš) mám vlastní CRM, které **nahradí Raynet** (Raynet zaniká), a chci v něm řídit kalendáře obchodníků/designérů. Rezervační systém je dnes navržený s napojením na Raynet; to napojení má místo něj vést do mého CRM. Přiložím i popis svého CRM (datový model, co umí, jaké má API).
 >
 > Prosím:
 > 1. Porovnej oba systémy a urči, kde se **překrývají** (stejná data / stejná zodpovědnost) a kde se **doplňují**.
@@ -14,6 +16,7 @@
 > 3. Navrhni **variantu integrace** (viz kapitola 6 tohoto dokumentu, můžeš navrhnout i jinou) a konkrétní **API kontrakt**: endpointy, směr, formát, autentizace, idempotence, co se stane při výpadku jedné strany.
 > 4. Vypiš **otevřené otázky a rizika** (duplicity, souběh, časová pásma, GDPR, bezpečnost).
 > 5. Drž se principu: žádná obousměrná synchronizace téhož objektu, každý objekt má jednoho vlastníka.
+> 6. Zohledni, co dnes dělá Raynet a musí převzít CRM (kapitola 2a). Navrhni i pořadí přechodu, aby rezervace fungovaly po celou dobu migrace.
 
 ---
 
@@ -27,7 +30,7 @@
   Služby jsou data, další jdou přidat bez programování.
 - **Kanály rezervace:** veřejný web (bez přihlášení, vložitelný iframe na koupelnysyrovy.cz), telefon/CX, designér sám.
 - **Stav:** F1 (jádro) **nasazeno na produkci 2026-11-05**, zatím pilot, nikde veřejně neodkazováno. Raynet zatím **nenapojen** (chybí API přístup). F2 (e-mail/SMS notifikace) a F3 (reporting, napojení na leady/návštěvnost) otevřené. Reservanto běží, dokud nebude F2.
-- **Další systémy:** **Raynet** = CRM a obchodní případy (outsourcováno), **Pohoda** = účetnictví/ERP (bez integrace). Platforma je nadstavba nad nimi.
+- **Další systémy:** **Raynet** = dnešní CRM a obchodní případy (outsourcováno, **zaniká, nahradí ho Matoušovo CRM**), **Pohoda** = účetnictví/ERP (bez integrace, zůstává). Reklamace už se z Raynetu přesunuly na platformu (2026-12).
 
 ---
 
@@ -43,7 +46,21 @@
 
 **Princip integrací:** úzká, jednosměrná, vlastní záznamy. Platforma smí upravovat/rušit jen to, co sama založila. Obousměrná synchronizace téhož objektu výslovně ne (byl to důvod, proč padala synchronizace Reservanto ↔ Raynet přes Make).
 
-**⇒ Pro Matoušovo CRM je klíčová otázka:** nahrazuje v roli „kalendáře obchodníků“ Raynet (pak se jen vymění zdroj obsazenosti a cíl zápisu), nebo chce převzít i dostupnost a 1. schůzky, které dnes vlastní platforma (pak je nutné rozhodnout jednoho vlastníka — viz kap. 6).
+**⇒ Protože Raynet zaniká, celý sloupec „Raynet“ v tabulce přechází na Matoušovo CRM.** Zbývá jediná otevřená hranice: má CRM převzít i **dostupnost designérů a 1. schůzky**, které dnes vlastní platforma? Pak je nutné rozhodnout jednoho vlastníka, viz kap. 6.
+
+## 2a. Co dnes dělá (nebo měl dělat) Raynet a musí převzít CRM
+
+| Dnes v Raynetu | Kdo to používá | Co musí CRM umět / nabídnout přes API |
+|---|---|---|
+| Kalendář designérů (2. a další schůzky, jiné akce) | designéři denně | události s vlastníkem a časem; **čtení obsazenosti přes API** (jen od–do) |
+| Klient (fyzická osoba) s **adresou studia** | obchod; adresa slouží pro **středisko v Pohodě** | založení / nalezení klienta podle telefonu a e-mailu; jak se teď bude určovat středisko pro Pohodu? |
+| **Obchodní případ pro každou rezervovanou schůzku** | Matouš: počty schůzek a poměr schůzka → obrat po designérech | založení OP přes API, vazba OP ↔ rezervace (externí ID), později čtení obratu pro reporting (F3) |
+| Událost 1. schůzky v kalendáři designéra | designér | založení/úprava/zrušení přes API, idempotentně podle externího ID |
+| Odkaz na událost u leadu (`leads.meeting.raynetUrl`) | Terka (CX) | nahradit odkazem do CRM (nebo vazbou lead → rezervace) |
+| Dnešní Make scénář Reservanto ↔ Raynet | — | zaniká spolu s Reservantem a Raynetem |
+| Historická data (klienti, OP, schůzky) | všichni | migrace do CRM: mimo rezervační systém, ale ovlivní párování klientů |
+
+Napojení na Raynet v rezervacích **zatím nebylo zapnuté** (nikdy nedostalo credentials). Nic se tedy nemusí odpojovat, kód se jen přesměruje na CRM.
 
 ---
 
@@ -124,17 +141,19 @@ Oprávnění: designér spravuje svoje, admin/HR a „Spravuje všechny rezervac
 - Mapování člověka: `users/{slug}.reservations.raynetUserId` ↔ ID uživatele v Raynetu.
 - Raynet je volitelný: bez konfigurace vše funguje, jen se nezapisuje ani nečte obsazenost.
 
-**⇒ Stejný vzor (push vlastních záznamů + periodické čtení časů obsazenosti + mapování ID uživatele) jde zopakovat pro Matoušovo CRM** — buď místo Raynetu, nebo vedle něj.
+**⇒ Tenhle vzor (push vlastních záznamů, periodické čtení časů obsazenosti, mapování ID uživatele) se přenese na Matoušovo CRM místo Raynetu.** Klient pro Raynet je oddělený modul (`functions/rezervace/raynet.js`), takže výměna znamená napsat obdobný modul pro CRM a přejmenovat pole `raynet{}` → `crm{}`. Slotovací logika se nemění.
 
 ---
 
 ## 6. Varianty integrace s Matoušovým CRM
 
-### A) CRM = kalendář obchodníků (místo Raynetu v roli obsazenosti), platforma dál vlastní dostupnost a 1. schůzky
-- Platforma **čte z CRM obsazenost** (jen časy) → odečte ze slotů.
-- Platforma **zapisuje do CRM** vzniklé 1. schůzky (a jejich přesun/zrušení).
-- CRM nesmí 1. schůzku přesunout samo — jen signalizovat; přesun jde přes platformu (kvůli notifikacím klientovi).
-- **Nejmenší zásah**, odpovídá dnešní architektuře. Vhodné, pokud CRM chce „vidět vše v jednom kalendáři“.
+*Ve všech variantách CRM přebírá roli Raynetu: klienty, obchodní případy, 2. a další schůzky a kalendář obchodníků. Varianty se liší jen tím, kdo vlastní dostupnost a 1. schůzku.*
+
+### A) CRM přebírá roli Raynetu 1:1, platforma dál vlastní dostupnost a 1. schůzky
+- Platforma **čte z CRM obsazenost** (jen časy) a odečte ji ze slotů.
+- Platforma **zapisuje do CRM** klienta (pokud neexistuje), obchodní případ a událost 1. schůzky, plus jejich přesun a zrušení.
+- CRM nesmí 1. schůzku přesunout samo, smí ho jen signalizovat. Přesun jde přes platformu kvůli notifikacím klientovi.
+- **Nejmenší zásah**, odpovídá architektuře navržené pro Raynet. Obchodník vidí všechno v jednom kalendáři v CRM.
 
 ### B) CRM vlastní dostupnost designérů, platforma jen rezervuje
 - Designéři vypisují bloky v CRM, platforma je čte (místo `res_availability`) a nad nimi počítá sloty a přijímá rezervace z webu.
@@ -148,7 +167,9 @@ Oprávnění: designér spravuje svoje, admin/HR a „Spravuje všechny rezervac
 ### D) Jen reporting
 - CRM jen čte hotové rezervace (export / read-only API / webhook při změně) pro své přehledy, do kalendářů nezasahuje. Nejjednodušší, ale neřeší „řízení kalendářů“.
 
-**Doporučení z pohledu platformy:** A (případně D jako první krok). Zachovává jednoho vlastníka u každého objektu a znovu použije už hotový vzor napojení na Raynet. Ale rozhodnutí závisí na tom, co Matoušovo CRM umí a co má nahradit (Raynet ano/ne?).
+**Doporučení z pohledu platformy:** A. Zachovává jednoho vlastníka u každého objektu a je to přesně místo, které byl připravený obsadit Raynet. D samotné nestačí, protože bez zápisu OP a čtení obsazenosti by se rezervace a kalendáře obchodníků rozjely. B/C dávají smysl, jen pokud má CRM vlastní dostupnost, směny a pravidla a Matouš je tam chce řídit.
+
+**Pořadí přechodu (návrh):** 1) CRM vystaví API pro obsazenost, klienta, OP a události. 2) Platforma přepne napojení z (nezapnutého) Raynetu na CRM, nejdřív jen čtení obsazenosti, pak zápis. 3) Designéři začnou 2. schůzky plánovat v CRM. 4) Teprve pak se vypne Raynet a po F2 (notifikace) i Reservanto.
 
 ---
 
@@ -162,6 +183,8 @@ Oprávnění: designér spravuje svoje, admin/HR a „Spravuje všechny rezervac
 | Volání | Účel |
 |---|---|
 | `GET /busy?userId=&from=&to=` | časy obsazenosti (jen od–do, ID události), stránkování; platforma volá à 10 min nebo při rezervaci |
+| `GET /clients?phone=&email=` + `POST /clients` | najít / založit klienta (telefon `+420…`), středisko podle studia |
+| `POST /deals` (s `externalId`) | obchodní případ pro rezervovanou schůzku (náhrada OP v Raynetu) |
 | `PUT /events` (s `externalId = platforma-rezervace:<bookingId>`) | založení 1. schůzky; idempotentní podle `externalId` |
 | `PATCH /events/{externalId}` | přesun / změna stavu |
 | `DELETE /events/{externalId}` nebo stav `cancelled` | zrušení |
@@ -189,7 +212,9 @@ Oprávnění: designér spravuje svoje, admin/HR a „Spravuje všechny rezervac
 2. Má **API**? REST/GraphQL, autentizace, dokumentace, limity, webhooky?
 3. **Datový model kalendáře:** událost/schůzka, vlastník, typ, místo, klient, vazba na obchodní případ? Umí externí ID?
 4. Má **pojem dostupnosti** (pracovní doba, bloky „můžu“), nebo jen obsazené události?
-5. **Nahrazuje Raynet?** (klienti, obchodní případy, 2. a další schůzky) Pokud ne — kde budou designéři plánovat 2. schůzky, v Raynetu, nebo v CRM?
+5. **Termín zániku Raynetu** a plán migrace historických dat (klienti, OP, schůzky). Kdy začnou designéři plánovat 2. schůzky v CRM?
+5a. Jak se z CRM bude určovat **středisko pro Pohodu** (dnes adresa studia u klienta v Raynetu)? Bude CRM napojené na Pohodu?
+5b. Jak CRM bude počítat **poměr schůzka → obrat** (dnes plán: OP v Raynetu)?
 6. Jak identifikuje lidi (e-mail, interní ID)? Jde namapovat na naše `users/{slug}`?
 7. Kdo v CRM pracuje — jen Matouš/vedení, nebo i designéři denně?
 8. Kde jsou uložena osobní data klientů (GDPR, zpracovatel, EU)?
@@ -200,10 +225,11 @@ Oprávnění: designér spravuje svoje, admin/HR a „Spravuje všechny rezervac
 ## 9. Omezení a rizika na straně platformy
 
 - **Bezpečnost:** napojení externího systému = nový přístupový bod k osobním údajům klientů. Před ním dořešit bezpečnostní audit platformy (Storage pravidla, role) a mít token jen server-to-server.
-- **Raynet výjimka:** dnešní integrace s Raynetem je úzce vymezená rozhodnutím vedení. Napojení dalšího CRM je nové vědomé rozhodnutí (zapsat do `docs/architektura.md`).
-- **Dvojí zdroj pravdy:** pokud by obsazenost šla z Raynetu i z CRM zároveň, nutné sloučení obou zdrojů (technicky jde, `res_busy` umí víc zdrojů po úpravě).
+- **Rozhodnutí:** integrace s Raynetem byla úzce vymezená rozhodnutím vedení. Náhrada Raynetu vlastním CRM a jeho napojení je nové vědomé rozhodnutí (zapsat do `docs/architektura.md`).
+- **Přechodné období:** dokud někteří designéři plánují v Raynetu a jiní v CRM, musí se obsazenost číst z obou (technicky jde, `res_busy` po úpravě umí víc zdrojů). Lepší je přepnout všechny naráz.
+- **Platforma vs. CRM dlouhodobě:** CLAUDE.md drží filosofii „CRM outsourcujeme“. Vlastní CRM ji mění. Stojí za rozhodnutí, jestli CRM zůstane samostatný systém napojený přes API, nebo se časem stane součástí platformy (jeden login, jedna databáze, žádné API mezi nimi).
 - **Notifikace klientovi** (F2) musí jít z toho systému, který vlastní 1. schůzku — jinak klient dostane SMS na starý termín.
-- **Raynet zatím nenapojen** — pokud CRM Raynet v kalendářích nahradí, ušetří se jeho napojení; pokud ne, poběží obě integrace.
+- **Raynet se do rezervací už nenapojí:** nemá smysl kvůli zanikajícímu systému zakládat credentials. Do spuštění CRM běží rezervace bez CRM (funguje, jen se nezapisují OP a nečte obsazenost, takže designéři musí bloky vypisovat tak, aby nekolidovaly s jejich schůzkami).
 
 ---
 

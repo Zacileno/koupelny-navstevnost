@@ -228,3 +228,13 @@ Kolekce `vacations`:
 - Zápis přímo přes Firestore rules (vzor Dovolená a Leady), ne přes Cloud Function. Logika jsou jen přechody stavů a nová `onCall` funkce by znamenala ruční nastavení Cloud Run Invokeru.
 - Čtení řídí pole `viewers[]` (podávající, obchodník a viníci), protože vyčíslení dopadu na provizi je citlivé.
 - Fotky ve F1 jen jako odkazy. Nahrávání do Storage až po dořešení Storage rules z Bezpečnostního auditu.
+
+## 2026-12-16 — Raynet zaniká, nahradí ho Matoušovo CRM
+
+**Kontext:** Matouš (CEO) si postavil vlastní CRM a chce v něm řídit kalendáře obchodníků/designérů. Martin 2026-12-16 potvrdil, že **Raynet zanikne** a CRM ho nahradí. Termín zániku ani technický popis CRM (API, hosting, datový model) zatím nejsou známé; přístup do CRM se shání. Podklad pro vyhodnocení napojení: `docs/rezervace-integrace-crm.md`.
+
+**Co z toho plyne:**
+- Role Raynetu (klienti, obchodní případy, kalendáře designérů, 2. a další schůzky) přechází na Matoušovo CRM. Výjimka „Raynet bez integrace“ pro modul Rezervace (2026-11-05) se tím přenáší na CRM ve stejném úzkém rozsahu: zápis vlastního klienta/OP/události 1. schůzky, čtení jen časů obsazenosti, žádná obousměrná synchronizace. Rozsah napojení CRM se ale potvrdí samostatně, až bude známé jeho API.
+- **Raynet se do Rezervací už nenapojuje** (`config/raynet` nikdy nevzniklo, nezakládat). Kód napojení (`functions/rezervace/raynet.js`, pole `res_bookings.raynet{}`) slouží jako vzor pro modul CRM. Do napojení CRM běží rezervace bez externího kalendáře.
+- Doporučená varianta (k potvrzení po vyhodnocení s Matoušem): CRM převezme roli Raynetu 1:1, dostupnost designérů a 1. schůzky dál vlastní platforma.
+- Otevřené: termín, migrace historie z Raynetu, jak se bude určovat středisko pro Pohodu (dnes adresa studia u klienta v Raynetu), poměr schůzka → obrat, odkaz `leads.meeting.raynetUrl`. Dlouhodobě i to, jestli CRM zůstane samostatný systém napojený přes API, nebo se stane součástí platformy. Mění to filosofii „CRM outsourcujeme“.

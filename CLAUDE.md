@@ -3,7 +3,9 @@
 ## O projektu
 Interní platforma pro Koupelny Syrový. Cílem do 2027/28 je kompletní vlastní systém pokrývající vztah se zákazníkem — od návštěvy showroomu po dokončenou realizaci.
 
-**Filosofie:** Naše kompetence jsou ve vztahu se zákazníkem, ne v účetnictví. Pohoda (ERP/účetnictví) a Raynet (CRM, obchodní případy) zůstávají outsourcovány. Reklamace se od 2026-12 převádějí z Raynetu na platformu (modul Reklamace). Platforma je nadstavba, která doplňuje to, co tyto systémy neumí.
+**Filosofie:** Naše kompetence jsou ve vztahu se zákazníkem, ne v účetnictví. Pohoda (ERP/účetnictví) zůstává outsourcovaná. Reklamace se od 2026-12 převádějí z Raynetu na platformu (modul Reklamace). Platforma je nadstavba, která doplňuje to, co tyto systémy neumí.
+
+**⚠️ Raynet zaniká (potvrzeno 2026-12-16):** nahradí ho vlastní CRM, které si postavil Matouš (klienti, obchodní případy, kalendáře obchodníků). Termín a API CRM zatím neznámé, přístup se shání. Do Raynetu nic nového nenapojovat. Podklad k napojení: `docs/rezervace-integrace-crm.md`, rozhodnutí v `docs/architektura.md`.
 
 ---
 
@@ -23,6 +25,7 @@ Platforma se má přizpůsobit nové obchodní strategii (detail mimo repo: `STR
     - **Zápis:** klient (jen pokud neexistuje, s adresou studia kvůli středisku v Pohodě), **obchodní případ** a událost pro schůzku vzniklou na platformě, plus úprava a zrušení **jen těchto vlastních záznamů**. Každá rezervovaná schůzka = obchodní případ (kvůli počtům schůzek a poměru schůzka → obrat).
     - **Čtení:** jen časy událostí designérů. Žádné čtení obchodních případů ani obsahu cizích událostí.
     - Žádná úprava záznamů, které platforma sama nezaložila. Obousměrná synchronizace objektů výslovně ne.
+    - **Od 2026-12-16 platí pro Matoušovo CRM místo Raynetu** (Raynet zaniká). Raynet se do Rezervací už nenapojuje. Přesný rozsah napojení CRM se potvrdí, až bude známé jeho API.
 
 ---
 
@@ -197,7 +200,7 @@ Platforma se má přizpůsobit nové obchodní strategii (detail mimo repo: `STR
 - **Firestore:** `res_services` (služby, ⚠️ hodnoty ze specu jako data), `res_availability` (bloky `kind` `flex`/`shift`, `serviceTypes[]`, `studio`, `createdAt` = čas serveru; zapisuje designér sám nebo admin, mění/maže jen admin), `res_bookings` (jen funkce; `status` `requested`/`confirmed`/`done`/`no_show`/`cancelled`, `client{}`, `source`, `utm{}`, `raynet{state, eventId, contactId, synced*, movedInRaynet, error}`, `history[]`, `manageToken`, `dayKey`), `res_busy/{slug}` (jen funkce), `res_locks` (zámek proti souběhu, bez klientských pravidel), `config/rezervace` (studia, otevírací doby, Raynet volby — admin), `config/raynet` (credentials, jen Admin SDK), `users/{slug}.reservations{enabled, studios[], homeRegions[], services[], raynetUserId, publicPosition, bio, photoUrl, permanentShift, manageAll}` (zapisuje jen `rezervaceAkce`; `onboardEmployee`/`offboardEmployee` pole nepřepisují — ověřeno v kódu).
 - **Skripty:** `scripts/seed-rezervace.js` (služby + výchozí config, výchozí dry-run, `--apply`; `--demo` jen proti emulátoru), `scripts/set-raynet-config.js` (credentials do `config/raynet`, `--check` vypíše Raynet ID uživatelů). Oba spouští Martin.
 - **Emulátor:** `config/raynet {mock: true}` (založí `seed-rezervace.js --demo`) zapne mock Raynetu nad kolekcí `_raynet_mock` — jen při `FUNCTIONS_EMULATOR`, v produkci se nikdy nezapne. Firestore emulátor potřebuje Javu.
-- **Stav:** F0 průzkum ✅ · F1 jádro ✅ **nasazeno na produkci 2026-11-05** (PR Zacileno/koupelny-navstevnost#2, merge do `main`). Firestore rules nasazené ručně, seed služeb + `config/rezervace` proveden (Martin, `scripts/with-firebase-adc.sh`). **Ověřeno na produkci** (Martin jako dočasný testovací designér, po testu vráceno): veřejná rezervace studia přes `/rezervovat/` (výběr designéra, UTM uložené), obsazený termín i překrývající se sloty zmizí, druhý pokus na stejný čas → 409, CORS cizí doména odmítnuta, předstih 48 h u návrhu doma, Brno bez designérů prázdné, přesun s historií, ruční rezervace návrhu doma po telefonu → potvrzení → zrušení, kalendář studia + alert pokrytí (vč. svátku), Aktivita za měsíc, naplánovaná funkce běží (bez Raynetu `skipped: not_configured`), trigger bez chyb. Testovací rezervace (`TEST – Claude…`, fiktivní čísla +420 100 000 003/005) zůstaly v `res_bookings` jako zrušené — mazání rezervací rules nedovolují. **Raynet zatím nenapojen** (chybí `config/raynet` → `set-raynet-config.js`). **Zbývá před pilotem:** v Nastavení vyplnit skutečné otevírací doby a adresy studií, zapnout pilotní designéry, „Spravuje všechny rezervace“ pro Terku/vedení, napojit Raynet a ověřit na živé instanci hledání klienta podle telefonu. F2 (notifikace) a F3 (napojení na Leady/Návštěvnost, reporting obratu) otevřené.
+- **Stav:** F0 průzkum ✅ · F1 jádro ✅ **nasazeno na produkci 2026-11-05** (PR Zacileno/koupelny-navstevnost#2, merge do `main`). Firestore rules nasazené ručně, seed služeb + `config/rezervace` proveden (Martin, `scripts/with-firebase-adc.sh`). **Ověřeno na produkci** (Martin jako dočasný testovací designér, po testu vráceno): veřejná rezervace studia přes `/rezervovat/` (výběr designéra, UTM uložené), obsazený termín i překrývající se sloty zmizí, druhý pokus na stejný čas → 409, CORS cizí doména odmítnuta, předstih 48 h u návrhu doma, Brno bez designérů prázdné, přesun s historií, ruční rezervace návrhu doma po telefonu → potvrzení → zrušení, kalendář studia + alert pokrytí (vč. svátku), Aktivita za měsíc, naplánovaná funkce běží (bez Raynetu `skipped: not_configured`), trigger bez chyb. Testovací rezervace (`TEST – Claude…`, fiktivní čísla +420 100 000 003/005) zůstaly v `res_bookings` jako zrušené — mazání rezervací rules nedovolují. **Raynet se nenapojí** (zaniká, rozhodnuto 2026-12-16): `config/raynet` nezakládat, kód v `functions/rezervace/raynet.js` slouží jako vzor pro napojení **Matoušova CRM** (podklad `docs/rezervace-integrace-crm.md`, doporučeno: CRM převezme roli Raynetu 1:1). **Zbývá před pilotem:** v Nastavení vyplnit skutečné otevírací doby a adresy studií, zapnout pilotní designéry a „Spravuje všechny rezervace“ pro Terku/vedení. Napojení CRM přijde, až bude známé jeho API. F2 (notifikace) a F3 (napojení na Leady/Návštěvnost, reporting obratu) otevřené.
 
 ### 10. Reklamace (převod z Raynetu)
 - **Účel:** Evidence reklamací a vrácení zboží: kdokoliv přihlášený podá žádost, provozní ředitel **Jan Lagron** (`jan-lagron`, jediný posuzovatel, `config/reklamace.deciders`, bez dokumentu platí výchozí `['jan-lagron']`) rozhodne, určí odpovědnost a viníka a vyčíslí finanční dopad a dopad na provizi. Výsledek vidí podávající, obchodník na zakázce a viník. Podklad: Excel šablona `evidence_a_schvalovani_vraceni_zbozi.xlsx`. Raynet se zatím neřeší, pravidla provizí nejsou (krácení zadává Lagron ručně v Kč).
@@ -283,7 +286,8 @@ Service account `github-deployer` smí nasazovat hosting a functions (`firebaseh
 | Systém | Účel | Integrace |
 |--------|------|-----------|
 | **Pohoda** | Účetnictví, ERP, prodeje, reporting středisek | Záměrně outsourcováno, bez přímé integrace |
-| **Raynet** | CRM, obchodní případy (reklamace se od 2026-12 převádějí na platformu) | Záměrně outsourcováno, bez přímé integrace (výjimka: modul Rezervace) |
+| **Raynet** | CRM, obchodní případy (reklamace se od 2026-12 převádějí na platformu) | **Zaniká** (2026-12-16), nic nového nenapojovat |
+| **Matoušovo CRM** | Náhrada Raynetu: klienti, obchodní případy, kalendáře obchodníků | Zatím nenapojeno, API neznámé. Plán: úzké napojení z modulu Rezervace (`docs/rezervace-integrace-crm.md`) |
 
 > Rozhodnutí o napojení (API, export/import) musí být vědomé a odůvodněné. Výchozí stav = bez integrace.
 
@@ -443,13 +447,17 @@ Zjištěno 2026-09-11 při zakládání `pristupy@zacileno.eu` (viz technické d
 - [ ] Modul: Rezervace — vlastní rezervační systém místo Reservanta (**rozhodnuto 2026-11-05**; F1 jádro hotové na větvi `rezervace-f1`, F2 notifikace, F3 napojení a reporting); rezervace studia pro partnery SYROVÝ PRO až po Bezpečnostním auditu a rolích
 
 ### Fáze 3 — Platforma (2027–2028)
-- [ ] Vědomá rozhodnutí o napojení na Pohodu / Raynet
+- [ ] Vědomá rozhodnutí o napojení na Pohodu / Matoušovo CRM (náhrada Raynetu, ten zaniká)
 - [ ] Přístupová práva podle rolí (obchodník, vedoucí, CEO)
 - [ ] Případná migrace z Firebase pokud to bude dávat smysl
 
 ---
 
-*Poslední aktualizace: 2026-11-05 (večer) — **modul Rezervace nasazen na produkci a ověřen** (viz modul 9 „Stav“). Cestou opraveno: trigger v `europe-west1` (Firestore `eur3`), rezervovatelnost jen podle přepínače Rezervace (ne `active`), offboarding vypíná rezervace, pokrytí studia s Firestore Timestamp, seznam lidí bez starých `users/{uid}`; hosting HTML/JS/CSS `no-cache`; nový `scripts/with-firebase-adc.sh`. Otevřené: role Cloud Scheduler Admin pro `github-deployer`, Raynet credentials, skutečné otevírací doby/adresy studií, zapnutí pilotních designérů.*
+*Poslední aktualizace: 2026-12-16 — **Raynet zaniká, nahradí ho Matoušovo CRM.** Raynet se do Rezervací už nenapojuje. Podklad pro vyhodnocení napojení CRM (pro GPT): `docs/rezervace-integrace-crm.md`, rozhodnutí v `docs/architektura.md`. Bez změny kódu.*
+
+---
+
+*Předchozí aktualizace: 2026-11-05 (večer) — **modul Rezervace nasazen na produkci a ověřen** (viz modul 9 „Stav“). Cestou opraveno: trigger v `europe-west1` (Firestore `eur3`), rezervovatelnost jen podle přepínače Rezervace (ne `active`), offboarding vypíná rezervace, pokrytí studia s Firestore Timestamp, seznam lidí bez starých `users/{uid}`; hosting HTML/JS/CSS `no-cache`; nový `scripts/with-firebase-adc.sh`. Otevřené: role Cloud Scheduler Admin pro `github-deployer`, Raynet credentials, skutečné otevírací doby/adresy studií, zapnutí pilotních designérů.*
 
 ---
 
